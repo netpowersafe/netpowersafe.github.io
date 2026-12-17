@@ -11,15 +11,15 @@ const TXT = {
     emptyEmp: 'Noch keine Artikel im Lager.', noHit: 'Kein Artikel gefunden.',
     mine: 'Meine letzten Buchungen', all: 'Letzte Buchungen (alle)',
     newArt: 'Neuer Artikel', labels: 'Etiketten (PDF)', excel: 'Excel-Export', inactive: 'inaktiv',
-    unknown: (c) => `Unbekannter Code: ${c}`, camHint: 'Barcode oder QR-Code ins Bild halten',
+    unknown: (c) => `Unbekannter Code: ${c}`, camHint: 'Strichcode quer ins Feld halten',
     camErr: 'Kamera nicht verfügbar. Bitte Kamerazugriff erlauben oder den Code eintippen.',
     take: 'Entnehmen', add: 'Hinzufügen', qty: 'Menge', note: 'Notiz (freiwillig)', notePh: 'z. B. Baustelle',
     proj: 'Projekt- oder Incident-Nr.', projTake: 'Projekt- oder Incident-Nr. (nur bei Entnahme nötig)', projPh: 'z. B. P-2026-114 oder INC-778', needProj: 'Bitte Projekt- oder Incident-Nummer eingeben',
     alarm: 'Push-Nachricht an Admin bei Mindestbestand',
     took: (n, u, s) => `${n} ${u} entnommen · Bestand ${s}`, added: (n, u, s) => `${n} ${u} hinzugefügt · Bestand ${s}`,
     badQty: 'Bitte eine Menge ab 1 eingeben', edit: 'Artikel bearbeiten', place: 'Regalplatz',
-    code: 'Code (Barcode/QR)', codeHint: 'Leer lassen = neue NPS-Nummer. Oder vorhandenen Hersteller-Barcode scannen.',
-    name: 'Bezeichnung', unit: 'Einheit', min: 'Mindestbestand', start: 'Anfangsbestand', active: 'Aktiv (in der Liste sichtbar)',
+    code: 'Lager-Code (Strichcode)', codeHint: 'Leer lassen = neue NPS-Nummer. Oder vorhandenen Hersteller-Barcode scannen.',
+    name: 'Bezeichnung', maker: 'Hersteller', makerNo: 'Hersteller-Art.-Nr.', eldas: 'ELDAS-Nr.', photo: 'Foto', photoAdd: 'Foto aufnehmen oder wählen', photoDel: 'Foto entfernen', desc: 'Beschreibung', title: 'Lager · Artikelliste', standAt: (d) => `Stand ${d}`, xStock: 'Bestand', xCode: 'Lager-Code', xBar: 'Barcode (Code 128)', unit: 'Einheit', min: 'Mindestbestand', start: 'Anfangsbestand', active: 'Aktiv (in der Liste sichtbar)',
     save: 'Speichern', saved: 'Artikel gespeichert', needName: 'Bitte eine Bezeichnung eingeben',
     dupCode: 'Diesen Code gibt es schon', label1: 'Etikett dieses Artikels (PDF)', startNote: 'Anfangsbestand',
     offline: 'Lager geht nur mit Internet', error: 'Fehler: ', who: 'Mitarbeiter',
@@ -33,15 +33,15 @@ const TXT = {
     emptyEmp: 'Aucun article en stock.', noHit: 'Aucun article trouvé.',
     mine: 'Mes derniers mouvements', all: 'Derniers mouvements (tous)',
     newArt: 'Nouvel article', labels: 'Étiquettes (PDF)', excel: 'Export Excel', inactive: 'inactif',
-    unknown: (c) => `Code inconnu : ${c}`, camHint: 'Placer le code-barres ou QR dans l\'image',
+    unknown: (c) => `Code inconnu : ${c}`, camHint: 'Tenir le code-barres à l\'horizontale dans le cadre',
     camErr: 'Caméra non disponible. Autoriser l\'accès ou saisir le code.',
     take: 'Retirer', add: 'Ajouter', qty: 'Quantité', note: 'Remarque (facultatif)', notePh: 'p. ex. chantier',
     proj: 'N° de projet ou d\'incident', projTake: 'N° de projet ou d\'incident (seulement pour un retrait)', projPh: 'p. ex. P-2026-114 ou INC-778', needProj: 'Saisir le n° de projet ou d\'incident',
     alarm: 'Notification push à l\'admin au stock minimum',
     took: (n, u, s) => `${n} ${u} retiré(s) · stock ${s}`, added: (n, u, s) => `${n} ${u} ajouté(s) · stock ${s}`,
     badQty: 'Saisir une quantité d\'au moins 1', edit: 'Modifier l\'article', place: 'Emplacement',
-    code: 'Code (code-barres/QR)', codeHint: 'Laisser vide = nouveau numéro NPS. Ou scanner le code-barres du fabricant.',
-    name: 'Désignation', unit: 'Unité', min: 'Stock minimum', start: 'Stock initial', active: 'Actif (visible dans la liste)',
+    code: 'Code stock (code-barres)', codeHint: 'Laisser vide = nouveau numéro NPS. Ou scanner le code-barres du fabricant.',
+    name: 'Désignation', maker: 'Fabricant', makerNo: 'N° art. fabricant', eldas: 'N° ELDAS', photo: 'Photo', photoAdd: 'Prendre ou choisir une photo', photoDel: 'Supprimer la photo', desc: 'Description', title: 'Stock · Liste des articles', standAt: (d) => `État au ${d}`, xStock: 'Stock', xCode: 'Code stock', xBar: 'Code-barres (Code 128)', unit: 'Unité', min: 'Stock minimum', start: 'Stock initial', active: 'Actif (visible dans la liste)',
     save: 'Enregistrer', saved: 'Article enregistré', needName: 'Saisir une désignation',
     dupCode: 'Ce code existe déjà', label1: 'Étiquette de cet article (PDF)', startNote: 'Stock initial',
     offline: 'Le stock nécessite Internet', error: 'Erreur : ', who: 'Collaborateur',
@@ -52,7 +52,7 @@ const TXT = {
 };
 
 let ctx = null;         // { sb, S, esc, ICON, toast, render, saveFile, lang }
-const LS = { articles: null, mine: [], all: [], q: '', loaded: false };
+const LS = { articles: null, mine: [], all: [], q: '', loaded: false, photos: {} };
 const L = () => TXT[ctx.lang()] || TXT.de;
 const isAdmin = () => !!ctx.S.profile?.is_admin;
 const esc = (s) => ctx.esc(s);
@@ -64,7 +64,7 @@ export function initLager(c) {
   document.addEventListener('keydown', hidKey, true);
 }
 
-export function resetLager() { Object.assign(LS, { articles: null, mine: [], all: [], q: '', loaded: false }); closeOverlay(); }
+export function resetLager() { Object.assign(LS, { articles: null, mine: [], all: [], q: '', loaded: false, photos: {} }); closeOverlay(); }
 
 // ---------------- Daten ----------------
 export async function loadLager() {
@@ -82,7 +82,20 @@ export async function loadLager() {
   }
   LS.loaded = true;
   ctx.render();
+  loadPhotos().catch(() => {});
 }
+// Fotos separat nachladen (nur neue/geänderte)
+async function loadPhotos() {
+  const { data, error } = await ctx.sb.from('article_photos').select('article_id,updated_at');
+  if (error) return;
+  const need = data.filter((r) => LS.photos[r.article_id]?.at !== r.updated_at).map((r) => r.article_id);
+  for (const id of Object.keys(LS.photos)) if (!data.some((r) => r.article_id === id)) delete LS.photos[id];
+  if (!need.length) return;
+  const full = await ctx.sb.from('article_photos').select('article_id,data,updated_at').in('article_id', need);
+  for (const r of full.data || []) LS.photos[r.article_id] = { src: r.data, at: r.updated_at };
+  ctx.render();
+}
+const photoOf = (id) => LS.photos[id]?.src || '';
 
 const recentProjects = () => [...new Set(LS.mine.map((m) => m.project).filter(Boolean))].slice(0, 6);
 const find = (code) => LS.articles?.find((x) => x.code.toLowerCase() === String(code).trim().toLowerCase());
@@ -97,13 +110,13 @@ export function viewLager() {
   const adm = isAdmin();
   const q = LS.q.trim().toLowerCase();
   const list = (LS.articles || []).filter((x) => (adm || x.active)
-    && (!q || `${x.name} ${x.code} ${x.location}`.toLowerCase().includes(q)));
+    && (!q || `${x.name} ${x.code} ${x.location} ${x.maker} ${x.maker_no} ${x.eldas}`.toLowerCase().includes(q)));
   const lowN = (LS.articles || []).filter((x) => x.active && x.min_stock > 0 && x.stock <= x.min_stock).length;
   const move = (m, who) => `<li><div><b>${esc(m.articles?.name || m.article || '')}</b><small>${when(m.ts)}${who ? ` · ${esc(who)}` : ''}${m.project ? ` · ${esc(m.project)}` : ''}${m.note ? ` · ${esc(m.note)}` : ''}</small></div>
     <div class="r"><b class="${m.delta < 0 ? 'neg' : 'pos'}">${qtyTxt(m.delta)}</b><small>${t.stock} ${m.stock_after}</small></div></li>`;
   const nAct = (LS.articles || []).filter((x) => x.active).length;
   return `
-  <div class="bandhead"><div class="weeknav"><span class="lg-sp"></span><div><b>${t.tab}</b><small>${t.count(nAct)}</small></div><span class="lg-sp"></span></div></div>
+  <div class="bandhead"><div class="greet"><h2>${t.tab}</h2><p>${t.count(nAct)}</p></div></div>
   <section class="card lg-top">
     <button class="big go cam lg-scanbtn" data-act="lgscan">${ICON.camera}<span>${t.scan}</span></button>
     <form class="lg-code" data-lgform="code"><input name="code" autocomplete="off" autocapitalize="characters" enterkeyhint="go" placeholder="${t.codePh}" /></form>
@@ -117,6 +130,7 @@ export function viewLager() {
   ${list.length ? `<section class="card pad0"><ul class="list lg-list">${list.map((x) => {
     const low = x.active && x.min_stock > 0 && x.stock <= x.min_stock;
     return `<li data-act="lgopen" data-id="${x.id}" class="${x.active ? '' : 'off'}">
+      <span class="lg-th">${photoOf(x.id) ? `<img src="${photoOf(x.id)}" alt="" />` : ICON.image}</span>
       <div><b>${esc(x.name)}</b><small>${esc(x.code)}${x.location ? ` · ${esc(x.location)}` : ''}${x.active ? '' : ` · ${t.inactive}`}</small></div>
       <div class="r"><b class="${low ? 'neg' : ''}">${x.stock}</b><small>${esc(x.unit)}${x.min_stock > 0 ? ` · min. ${x.min_stock}` : ''}${adm && x.alarm && x.min_stock > 0 ? ' · Push' : ''}</small></div></li>`; }).join('')}</ul></section>`
     : `<p class="hint center-t">${(LS.articles || []).length ? t.noHit : adm ? t.empty : t.emptyEmp}</p>`}
@@ -208,11 +222,13 @@ async function openScanner() {
   const video = el.querySelector('video');
   let done = false;
   try {
-    const { BrowserMultiFormatReader } = await import('@zxing/browser');
+    const [{ BrowserMultiFormatReader }, { DecodeHintType, BarcodeFormat }] = await Promise.all([import('@zxing/browser'), import('@zxing/library')]);
     if (!ov || ov.el !== el) return;
-    const reader = new BrowserMultiFormatReader(undefined, { delayBetweenScanAttempts: 120 });
+    // nur Strichcodes: eigene Etiketten (Code 128) und Hersteller-Codes (EAN/Code 39) -> schneller und zuverlässiger
+    const hints = new Map([[DecodeHintType.POSSIBLE_FORMATS, [BarcodeFormat.CODE_128, BarcodeFormat.EAN_13, BarcodeFormat.EAN_8, BarcodeFormat.CODE_39, BarcodeFormat.UPC_A]], [DecodeHintType.TRY_HARDER, true]]);
+    const reader = new BrowserMultiFormatReader(hints, { delayBetweenScanAttempts: 80 });
     const controls = await reader.decodeFromConstraints(
-      { audio: false, video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 720 } } },
+      { audio: false, video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1080 } } },
       video,
       (res) => {
         if (!res || done) return;
@@ -234,7 +250,8 @@ async function openScanner() {
 function openBook(x) {
   const t = L(), { ICON } = ctx;
   const el = overlay('book', `<form class="sheet lg-book" data-stop="1">${head(x.name)}
-    <p class="lg-meta">${esc(x.code)}${x.location ? ` · ${t.place} ${esc(x.location)}` : ''}</p>
+    ${photoOf(x.id) ? `<img class="lg-photo" src="${photoOf(x.id)}" alt="" />` : ''}
+    <p class="lg-meta">${esc(x.code)}${x.location ? ` · ${t.place} ${esc(x.location)}` : ''}${x.maker ? ` · ${esc(x.maker)}${x.maker_no ? ` ${esc(x.maker_no)}` : ''}` : ''}</p>
     <div class="lg-stock"><span>${t.stock}</span><b>${x.stock}</b><span>${esc(x.unit)}</span></div>
     <div class="lg-qty"><button type="button" class="icon" data-step="-1" aria-label="-1">−</button>
       <input name="qty" type="number" inputmode="numeric" min="1" step="1" value="1" aria-label="${t.qty}" />
@@ -276,6 +293,19 @@ function openBook(x) {
   if (!matchMedia('(pointer: coarse)').matches) qty.select();
 }
 
+// Foto verkleinern (max. 480 px, JPEG) -> data:-URL
+async function shrink(file) {
+  const url = URL.createObjectURL(file);
+  try {
+    const img = await new Promise((ok, bad) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => bad(new Error('Bild nicht lesbar')); i.src = url; });
+    const k = Math.min(1, 480 / Math.max(img.naturalWidth, img.naturalHeight));
+    const c = document.createElement('canvas');
+    c.width = Math.round(img.naturalWidth * k); c.height = Math.round(img.naturalHeight * k);
+    const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(img, 0, 0, c.width, c.height);
+    return c.toDataURL('image/jpeg', 0.82);
+  } finally { URL.revokeObjectURL(url); }
+}
+
 // Artikel anlegen/bearbeiten (Admin)
 function nextCode() {
   const n = Math.max(0, ...(LS.articles || []).map((x) => +(/^NPS-(\d+)$/i.exec(x.code)?.[1] || 0)));
@@ -286,6 +316,14 @@ function openArticle(x) {
   const t = L(), neu = !x.id;
   const el = overlay('art', `<form class="sheet lg-art exp-sheet" data-stop="1">${head(neu ? t.newArt : t.edit)}
     <label class="fld"><span>${t.name}</span><input name="name" required maxlength="120" value="${esc(x.name || '')}" /></label>
+    <div class="lg-ph">${photoOf(x.id) ? `<img src="${photoOf(x.id)}" alt="" />` : `<span>${ctx.ICON.camera}</span>`}
+      <div><label class="link exp-pick">${ctx.ICON.camera}<span>${t.photoAdd}</span><input type="file" accept="image/*" name="photo" hidden /></label>
+      ${photoOf(x.id) ? `<button type="button" class="link danger" data-lgphdel>${t.photoDel}</button>` : ''}</div></div>
+    <div class="exp-grid">
+      <label class="fld"><span>${t.maker}</span><input name="maker" maxlength="60" value="${esc(x.maker || '')}" placeholder="z. B. Phoenix Contact" /></label>
+      <label class="fld"><span>${t.makerNo}</span><input name="maker_no" maxlength="40" value="${esc(x.maker_no || '')}" /></label>
+      <label class="fld"><span>${t.eldas}</span><input name="eldas" maxlength="40" inputmode="numeric" value="${esc(x.eldas || '')}" /></label>
+    </div>
     <label class="fld"><span>${t.code}</span><input name="code" maxlength="64" value="${esc(x.code || '')}" placeholder="${nextCode()}" autocomplete="off" /></label>
     <p class="hint lg-h">${t.codeHint}</p>
     <div class="exp-grid">
@@ -301,7 +339,20 @@ function openArticle(x) {
     ${neu ? '' : `<button type="button" class="link" data-lglabel>${t.label1}</button>`}
   </form>`);
   const f = el.querySelector('form'), err = f.querySelector('.lg-err');
-  el.addEventListener('click', (e) => { if (e.target.closest('[data-lglabel]')) labelsPdf([x]); });
+  let photo = null;   // undefined = löschen, string = neu, null = unverändert
+  el.addEventListener('click', (e) => {
+    if (e.target.closest('[data-lglabel]')) labelsPdf([x]);
+    if (e.target.closest('[data-lgphdel]')) { photo = undefined; el.querySelector('.lg-ph img')?.remove(); e.target.closest('[data-lgphdel]').remove(); }
+  });
+  f.photo.addEventListener('change', async () => {
+    const file = f.photo.files?.[0]; f.photo.value = '';
+    if (!file) return;
+    try {
+      photo = await shrink(file);
+      const box = el.querySelector('.lg-ph'); box.querySelector('img, span')?.remove();
+      box.insertAdjacentHTML('afterbegin', `<img src="${photo}" alt="" />`);
+    } catch (e2) { err.textContent = t.error + (e2.message || e2); err.hidden = false; }
+  });
   f.addEventListener('submit', async (e) => {
     e.preventDefault();
     const name = f.name.value.trim();
@@ -309,7 +360,7 @@ function openArticle(x) {
     const row = {
       name, code: f.code.value.trim() || nextCode(), unit: f.unit.value.trim() || 'Stk',
       location: f.location.value.trim(), min_stock: Math.max(0, parseInt(f.min.value, 10) || 0),
-      alarm: f.alarm.checked,
+      alarm: f.alarm.checked, maker: f.maker.value.trim(), maker_no: f.maker_no.value.trim(), eldas: f.eldas.value.trim(),
     };
     if (!neu) row.active = f.active.checked;
     f.querySelector('[type=submit]').disabled = true;
@@ -319,6 +370,14 @@ function openArticle(x) {
     if (res.error) {
       err.textContent = res.error.code === '23505' ? t.dupCode : t.error + res.error.message;
       err.hidden = false; f.querySelector('[type=submit]').disabled = false; return;
+    }
+    const aid = res.data.id;
+    if (photo) {
+      const ph = await ctx.sb.from('article_photos').upsert({ article_id: aid, data: photo, updated_at: new Date().toISOString() });
+      if (ph.error) ctx.toast(t.error + ph.error.message, true);
+    } else if (photo === undefined) {
+      await ctx.sb.from('article_photos').delete().eq('article_id', aid);
+      delete LS.photos[aid];
     }
     const start = neu ? Math.max(0, parseInt(f.start.value, 10) || 0) : 0;
     if (start) {
@@ -333,12 +392,13 @@ function openArticle(x) {
 }
 
 // ---------------- Etiketten (A4, 3 × 8 = 24 Stück à 70 × 37 mm, z. B. Avery Zweckform 3474) ----------------
+// Nur Strichcode (Code 128), möglichst gross; darüber Name, Lager-Code und Regalplatz.
 const winAnsi = (s) => String(s ?? '').replace(/[–—]/g, '-').replace(/[^\x20-\x7E\xA0-\xFF€]/g, '?');
 async function labelsPdf(items) {
   const t = L();
   if (!items.length) { ctx.toast(t.noActive, true); return; }
   try {
-    const [{ PDFDocument, StandardFonts, rgb }, QR] = await Promise.all([import('pdf-lib'), import('qrcode')]);
+    const { PDFDocument, StandardFonts, rgb } = await import('pdf-lib');
     const doc = await PDFDocument.create();
     const font = await doc.embedFont(StandardFonts.Helvetica), bold = await doc.embedFont(StandardFonts.HelveticaBold);
     const mm = (v) => (v * 72) / 25.4;
@@ -348,34 +408,28 @@ async function labelsPdf(items) {
       const x = items[i], k = i % (cols * rows);
       if (k === 0) page = doc.addPage([mm(W), mm(H)]);
       const cx = (k % cols) * lw, cy = H - (Math.floor(k / cols) + 1) * lh;   // linke untere Ecke des Etiketts
-      // Strichcode (Code 128) unten über die Breite, mit Ruhezone links/rechts
-      const bits = code128(x.code), mod = Math.min(0.45, (lw - 12) / bits.length), bw = bits.length * mod;
-      const bx = cx + (lw - bw) / 2, by = cy + 2.5, bh = 9;
+      // Strichcode unten, so breit wie möglich (mit Ruhezone links/rechts)
+      const bits = code128(x.code), mod = Math.min(0.5, (lw - 10) / bits.length), bw = bits.length * mod;
+      const bx = cx + (lw - bw) / 2, by = cy + 3, bh = 14;
       for (let b = 0; b < bits.length;) {
         if (bits[b] !== '1') { b++; continue; }
         let e = b; while (bits[e] === '1') e++;
         page.drawRectangle({ x: mm(bx + b * mod), y: mm(by), width: mm((e - b) * mod), height: mm(bh), color: rgb(0, 0, 0) });
         b = e;
       }
-      // QR-Code oben links
-      const png = await QR.toDataURL(x.code, { errorCorrectionLevel: 'M', margin: 0, width: 300 });
-      const img = await doc.embedPng(png);
-      const q = 20, qy = by + bh + 2;
-      page.drawImage(img, { x: mm(cx + 4), y: mm(qy), width: mm(q), height: mm(q) });
-      // Text rechts vom QR: Name (max. 2 Zeilen), Code, Regalplatz
-      const tx = cx + 4 + q + 3, tw = mm(lw - (4 + q + 3) - 3);
+      // Text oben: Name (max. 2 Zeilen), darunter Code und Regalplatz
+      const tx = cx + 4, tw = mm(lw - 8);
       const words = winAnsi(x.name).split(/\s+/), lines = [];
       let cur = '';
       for (const w of words) {
         const n = cur ? `${cur} ${w}` : w;
-        if (bold.widthOfTextAtSize(n, 9.5) <= tw) cur = n; else { if (cur) lines.push(cur); cur = w; }
+        if (bold.widthOfTextAtSize(n, 11) <= tw) cur = n; else { if (cur) lines.push(cur); cur = w; }
       }
       if (cur) lines.push(cur);
-      let y = qy + q - 3.2;
-      for (const ln of lines.slice(0, 2)) { page.drawText(ln, { x: mm(tx), y: mm(y), size: 9.5, font: bold, maxWidth: tw }); y -= 4.2; }
-      y -= 0.8;
-      page.drawText(winAnsi(x.code), { x: mm(tx), y: mm(y), size: 8.5, font, color: rgb(0.15, 0.15, 0.15), maxWidth: tw });
-      if (x.location) page.drawText(winAnsi(`${t.place}: ${x.location}`), { x: mm(tx), y: mm(y - 4), size: 7.5, font, color: rgb(0.3, 0.3, 0.3), maxWidth: tw });
+      let y = cy + lh - 7.5;
+      for (const ln of lines.slice(0, 2)) { page.drawText(ln, { x: mm(tx), y: mm(y), size: 11, font: bold, maxWidth: tw }); y -= 4.6; }
+      const sub = [x.code, x.location ? `${t.place} ${x.location}` : ''].filter(Boolean).join('   ');
+      page.drawText(winAnsi(sub), { x: mm(tx), y: mm(by + bh + 2.2), size: 8.5, font, color: rgb(0.2, 0.2, 0.2), maxWidth: tw });
     }
     const bytes = await doc.save();
     await ctx.saveFile(bytes, items.length === 1 ? `${t.fileLabels}_${items[0].code}.pdf` : `${t.fileLabels}_${dayKey(new Date())}.pdf`);
@@ -385,31 +439,96 @@ async function labelsPdf(items) {
 // ---------------- Excel ----------------
 // Excel kennt keine Zeitzonen: Zürcher Uhrzeit als "Wandzeit" übergeben
 const wall = (ts) => { const d = new Date(ts), [y, m, dd] = dayKey(d).split('-').map(Number), [h, mi] = hhmm(d).split(':').map(Number); return new Date(Date.UTC(y, m - 1, dd, h, mi)); };
+const toBlob = (c) => new Promise((ok) => c.toBlob(ok, 'image/png'));
+const loadImg = (src) => new Promise((ok, bad) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => bad(new Error('Bild')); i.src = src; });
+// Strichcode als PNG (für Excel)
+async function barcodePng(code) {
+  const bits = code128(code), m = 4, q = 12 * m, bh = 110, th = 34;
+  const c = document.createElement('canvas');
+  c.width = bits.length * m + 2 * q; c.height = bh + th + 8;
+  const g = c.getContext('2d');
+  g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.fillStyle = '#000';
+  for (let i = 0; i < bits.length; i++) if (bits[i] === '1') g.fillRect(q + i * m, 4, m, bh);
+  g.font = '28px ui-monospace, Menlo, Consolas, monospace'; g.textAlign = 'center'; g.fillText(code, c.width / 2, bh + th);
+  return { blob: await toBlob(c), w: c.width, h: c.height };
+}
 async function excelExport() {
   const t = L();
   if (!navigator.onLine) { ctx.toast(t.offline, true); return; }
+  ctx.toast(t.loading);
   try {
+    await loadPhotos().catch(() => {});
     const [{ default: writeXlsxFile }, moves] = await Promise.all([
       import('write-excel-file/universal-single-thread'),
       ctx.sb.rpc('lager_protokoll', { p_from: '2000-01-01T00:00:00Z' }),
     ]);
     if (moves.error) throw moves.error;
-    const hdr = (cols) => cols.map((v) => ({ value: v, fontWeight: 'bold' }));
-    const arts = (LS.articles || []).slice().sort((a, b) => a.name.localeCompare(b.name));
-    const s1 = [hdr(t.xCols), ...arts.map((x) => [
-      { value: x.code }, { value: x.name }, { value: x.unit }, { value: x.location || '' },
-      { value: x.stock, type: Number }, { value: x.min_stock, type: Number },
-      { value: x.min_stock > 0 && x.stock <= x.min_stock ? t.yes : '' },
-    ])];
-    const s2 = [hdr(t.xMoves), ...moves.data.map((m) => [
-      { value: wall(m.ts), type: Date, format: 'dd.mm.yyyy hh:mm' }, { value: m.who }, { value: m.code }, { value: m.article },
-      { value: m.delta, type: Number }, { value: m.unit }, { value: m.stock_after, type: Number }, { value: m.project || '' }, { value: m.note || '' },
+    const RED = '#B51D2A', LINE = '#D5D8DE', DARK = '#2B2F36';
+    const arts = (LS.articles || []).filter((x) => x.active).sort((a, b) => a.name.localeCompare(b.name));
+    // Spalten: Foto | Artikel | Hersteller | Hersteller-Art.-Nr. | ELDAS | Lager-Code | Regalplatz | Bestand | Barcode
+    const widths = [14, 26, 15, 14, 12, 12, 9, 10, 26];
+    const colPx = (c) => Math.round(widths[c] * 7 + 5);
+    const ROWPT = 96, rowPx = Math.round(ROWPT * 96 / 72);
+    const cell = (value, o = {}) => ({ value, alignVertical: 'center', align: 'center', wrap: true, fontSize: 10, borderColor: LINE, borderStyle: 'thin', ...o });
+    const images = [];
+    const place = (blob, natW, natH, dispW, dispH, row, col, cellW, cellH) => {
+      // write-excel-file rechnet auch die Offsets mit 96/dpi um, darum hier zurueckskalieren
+      const dpi = Math.round(96 * natW / dispW), k = dpi / 96;
+      images.push({ content: blob, contentType: 'image/png', width: natW, height: natH, dpi,
+        anchor: { row, column: col }, offsetX: Math.max(0, Math.round((cellW - dispW) / 2 * k)), offsetY: Math.max(0, Math.round((cellH - dispH) / 2 * k)) });
+    };
+    // Kopf: Logo, Titel, Datum, roter Balken
+    const now = new Date();
+    const head = [
+      [{ value: '', height: 46 }, null, cell(t.title, { columnSpan: 4, align: 'left', fontSize: 18, fontWeight: 'bold', borderStyle: undefined, borderColor: undefined, wrap: false }), null, null, null,
+        cell(`${t.standAt(fmtDate(dayKey(now)))} ${hhmm(now)}`, { columnSpan: 3, align: 'right', color: '#6B717C', borderStyle: undefined, borderColor: undefined }), null, null],
+      widths.map(() => ({ value: '', backgroundColor: RED, height: 5 })),
+      [{ value: '', height: 8 }],
+      [t.photo, t.name, t.maker, t.makerNo, t.eldas, t.xCode, t.place, t.xStock, t.xBar]
+        .map((v) => cell(v, { fontWeight: 'bold', color: '#FFFFFF', backgroundColor: DARK, height: 26 })),
+    ];
+    try {
+      const logo = await loadImg(new URL('logo-black.png', document.baseURI).href);
+      const c = document.createElement('canvas'); c.width = logo.naturalWidth; c.height = logo.naturalHeight;
+      c.getContext('2d').drawImage(logo, 0, 0);
+      const lw = 190, lh = Math.round(lw * c.height / c.width);
+      place(await toBlob(c), c.width, c.height, lw, lh, 1, 1, lw, Math.round(46 * 96 / 72));
+    } catch { /* ohne Logo */ }
+    const body = [];
+    for (let k = 0; k < arts.length; k++) {
+      const x = arts[k], r = head.length + 1 + k;
+      const low = x.min_stock > 0 && x.stock <= x.min_stock;
+      body.push([
+        cell('', { height: ROWPT }),
+        cell(x.name, { align: 'left', fontWeight: 'bold', fontSize: 12 }),
+        cell(x.maker || ''), cell(x.maker_no || ''), cell(x.eldas || ''),
+        cell(x.code, { fontWeight: 'bold', fontSize: 12, color: RED }),
+        cell(x.location || ''),
+        cell(`${x.stock} ${x.unit}${x.min_stock > 0 ? `\nmin. ${x.min_stock}` : ''}`, { fontWeight: 'bold', fontSize: 12, color: low ? RED : '#15171B' }),
+        cell(''),
+      ]);
+      const ph = photoOf(x.id);
+      if (ph) {
+        const img = await loadImg(ph), c = document.createElement('canvas');
+        c.width = img.naturalWidth; c.height = img.naturalHeight; c.getContext('2d').drawImage(img, 0, 0);
+        let dw = colPx(0) - 16, dh = Math.round(dw * c.height / c.width);
+        if (dh > rowPx - 16) { dh = rowPx - 16; dw = Math.round(dh * c.width / c.height); }
+        place(await toBlob(c), c.width, c.height, dw, dh, r, 1, colPx(0), rowPx);
+      }
+      const bc = await barcodePng(x.code), dw = colPx(8) - 20, dh = Math.round(dw * bc.h / bc.w);
+      place(bc.blob, bc.w, bc.h, dw, dh, r, 9, colPx(8), rowPx);
+    }
+    const mh = (v) => cell(v, { fontWeight: 'bold', color: '#FFFFFF', backgroundColor: DARK, height: 24 });
+    const s2 = [t.xMoves.map(mh), ...moves.data.map((m) => [
+      cell(wall(m.ts), { type: Date, format: 'dd.mm.yyyy hh:mm' }), cell(m.who), cell(m.code), cell(m.article, { align: 'left' }),
+      cell(m.delta, { type: Number, color: m.delta < 0 ? RED : '#1F9D55', fontWeight: 'bold' }), cell(m.unit), cell(m.stock_after, { type: Number }),
+      cell(m.project || ''), cell(m.note || '', { align: 'left' }),
     ])];
     const blob = await writeXlsxFile([
-      { data: s1, sheet: t.xBestand, columns: [{ width: 14 }, { width: 36 }, { width: 9 }, { width: 12 }, { width: 10 }, { width: 14 }, { width: 14 }] },
-      { data: s2, sheet: t.xBuch, columns: [{ width: 17 }, { width: 18 }, { width: 14 }, { width: 36 }, { width: 9 }, { width: 9 }, { width: 14 }, { width: 18 }, { width: 30 }] },
-    ]).toBlob();
+      { data: [...head, ...body], sheet: t.xBestand, columns: widths.map((width) => ({ width })), images, showGridLines: false, orientation: 'landscape' },
+      { data: s2, sheet: t.xBuch, columns: [17, 18, 13, 32, 9, 9, 14, 18, 30].map((width) => ({ width })), stickyRowsCount: 1, orientation: 'landscape' },
+    ], { fontFamily: 'Calibri', fontSize: 10 }).toBlob();
     await ctx.saveFile(new Uint8Array(await blob.arrayBuffer()), `${t.file}_${dayKey(new Date())}.xlsx`,
       'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
-  } catch (e) { ctx.toast(t.error + (e.message || e), true); }
+  } catch (e) { console.error(e); ctx.toast(t.error + (e.message || e), true); }
 }

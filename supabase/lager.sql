@@ -116,3 +116,21 @@ language sql stable security definer set search_path = public as $$
 $$;
 revoke all on function public.lager_protokoll(timestamptz) from public, anon;
 grant execute on function public.lager_protokoll(timestamptz) to authenticated;
+
+-- Erweiterung 2026-12-17: Herstellerangaben und Foto pro Artikel
+alter table public.articles add column if not exists maker text not null default '';
+alter table public.articles add column if not exists maker_no text not null default '';
+alter table public.articles add column if not exists eldas text not null default '';
+
+-- Foto als kleines JPEG (data:-URL, ca. 320 px), separat damit die Artikelliste schlank bleibt
+create table if not exists public.article_photos (
+  article_id uuid primary key references public.articles on delete cascade,
+  data text not null check (length(data) < 400000 and data like 'data:image/%'),
+  updated_at timestamptz not null default now()
+);
+alter table public.article_photos enable row level security;
+drop policy if exists read_all on public.article_photos;
+drop policy if exists admin_write on public.article_photos;
+create policy read_all on public.article_photos for select to authenticated using (true);
+create policy admin_write on public.article_photos for all to authenticated
+  using ((select public.is_admin())) with check ((select public.is_admin()));
