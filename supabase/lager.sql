@@ -148,3 +148,6 @@ language sql stable security definer set search_path = public as $$
   where public.is_admin() and m.ts >= p_from
   order by m.ts desc
 $$;
+
+-- Erweiterung 2026-12-17: Beschreibung (z. B. deutsche Artikelbezeichnung), Name = Typbezeichnung des Herstellers
+alter table public.articles add column if not exists description text not null default '';

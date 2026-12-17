@@ -9,7 +9,7 @@ const TXT = {
     tab: 'Lager', count: (n) => (n === 1 ? '1 Artikel' : `${n} Artikel`), scan: 'Scannen', codePh: 'Code eintippen oder Scanner', search: 'Artikel suchen',
     stock: 'Bestand', low: 'unter Minimum', lowN: (n) => (n === 1 ? '1 Artikel unter Mindestbestand' : `${n} Artikel unter Mindestbestand`), empty: 'Noch keine Artikel. Als Admin oben "Neuer Artikel" wählen.',
     emptyEmp: 'Noch keine Artikel im Lager.', noHit: 'Kein Artikel gefunden.',
-    mine: 'Meine letzten Buchungen', all: 'Letzte Buchungen (alle)', vStock: 'Bestand', vMoves: 'Buchungen', more: 'Mehr anzeigen', noMoves: 'Noch keine Buchungen.', searchMoves: 'Buchungen suchen', cat: 'Kategorie', catPh: 'z. B. Klemmen & Zubehör', noCat: 'Ohne Kategorie', allOpen: 'Alle aufklappen', allClose: 'Alle zuklappen',
+    mine: 'Meine letzten Buchungen', all: 'Letzte Buchungen (alle)', vStock: 'Bestand', vMoves: 'Buchungen', more: 'Mehr anzeigen', noMoves: 'Noch keine Buchungen.', searchMoves: 'Buchungen suchen', cat: 'Kategorie', catPh: 'z. B. Klemmen & Zubehör', noCat: 'Ohne Kategorie', descPh: 'z. B. Verteilerblock blau 6 mm²', allOpen: 'Alle aufklappen', allClose: 'Alle zuklappen',
     newArt: 'Neuer Artikel', labels: 'Etiketten (PDF)', excel: 'Excel-Export', inactive: 'inaktiv',
     unknown: (c) => `Unbekannter Code: ${c}`, camHint: 'Strichcode quer ins Feld halten',
     camErr: 'Kamera nicht verfügbar. Bitte Kamerazugriff erlauben oder den Code eintippen.',
@@ -31,7 +31,7 @@ const TXT = {
     tab: 'Stock', count: (n) => (n === 1 ? '1 article' : `${n} articles`), scan: 'Scanner', codePh: 'Saisir le code ou scanner', search: 'Chercher un article',
     stock: 'Stock', low: 'sous le minimum', lowN: (n) => (n === 1 ? '1 article sous le stock minimum' : `${n} articles sous le stock minimum`), empty: 'Aucun article. En tant qu\'admin, choisir "Nouvel article".',
     emptyEmp: 'Aucun article en stock.', noHit: 'Aucun article trouvé.',
-    mine: 'Mes derniers mouvements', all: 'Derniers mouvements (tous)', vStock: 'Stock', vMoves: 'Mouvements', more: 'Afficher plus', noMoves: 'Aucun mouvement.', searchMoves: 'Chercher un mouvement', cat: 'Catégorie', catPh: 'p. ex. Bornes & accessoires', noCat: 'Sans catégorie', allOpen: 'Tout ouvrir', allClose: 'Tout fermer',
+    mine: 'Mes derniers mouvements', all: 'Derniers mouvements (tous)', vStock: 'Stock', vMoves: 'Mouvements', more: 'Afficher plus', noMoves: 'Aucun mouvement.', searchMoves: 'Chercher un mouvement', cat: 'Catégorie', catPh: 'p. ex. Bornes & accessoires', noCat: 'Sans catégorie', descPh: 'p. ex. bloc de distribution bleu 6 mm²', allOpen: 'Tout ouvrir', allClose: 'Tout fermer',
     newArt: 'Nouvel article', labels: 'Étiquettes (PDF)', excel: 'Export Excel', inactive: 'inactif',
     unknown: (c) => `Code inconnu : ${c}`, camHint: 'Tenir le code-barres à l\'horizontale dans le cadre',
     camErr: 'Caméra non disponible. Autoriser l\'accès ou saisir le code.',
@@ -110,7 +110,7 @@ export function viewLager() {
   const adm = isAdmin();
   const q = LS.q.trim().toLowerCase();
   const list = (LS.articles || []).filter((x) => (adm || x.active)
-    && (!q || `${x.name} ${x.code} ${x.location} ${x.maker} ${x.maker_no} ${x.eldas}`.toLowerCase().includes(q)));
+    && (!q || `${x.name} ${x.description || ''} ${x.code} ${x.location} ${x.maker} ${x.maker_no} ${x.eldas}`.toLowerCase().includes(q)));
   const lowN = (LS.articles || []).filter((x) => x.active && x.min_stock > 0 && x.stock <= x.min_stock).length;
   const move = (m, who) => `<li><div><b>${esc(m.articles?.name || m.article || '')}</b><small>${when(m.ts)}${who ? ` · ${esc(who)}` : ''}${m.project ? ` · ${esc(m.project)}` : ''}${m.note ? ` · ${esc(m.note)}` : ''}</small></div>
     <div class="r"><b class="${m.delta < 0 ? 'neg' : 'pos'}">${qtyTxt(m.delta)}</b><small>${t.stock} ${m.stock_after}</small></div></li>`;
@@ -132,7 +132,7 @@ export function viewLager() {
     const low = x.active && x.min_stock > 0 && x.stock <= x.min_stock;
     return `<li data-act="lgopen" data-id="${x.id}" class="${x.active ? '' : 'off'}">
       <span class="lg-th">${photoOf(x.id) ? `<img src="${photoOf(x.id)}" alt="" loading="lazy" />` : ICON.image}</span>
-      <div><b>${esc(x.name)}</b><small>${esc(x.code)}${x.location ? ` · ${esc(x.location)}` : ''}${x.active ? '' : ` · ${t.inactive}`}</small></div>
+      <div><b>${esc(x.name)}</b><small>${esc(x.code)}${x.description ? ` · ${esc(x.description)}` : ''}${x.location ? ` · ${esc(x.location)}` : ''}${x.active ? '' : ` · ${t.inactive}`}</small></div>
       <div class="r"><b class="${low ? 'neg' : ''}">${x.stock}</b><small>${esc(x.unit)}${x.min_stock > 0 ? ` · min. ${x.min_stock}` : ''}${adm && x.alarm && x.min_stock > 0 ? ' · Push' : ''}</small></div></li>`;
   };
   // Nach Kategorie gruppieren; beim Suchen alles offen
@@ -287,6 +287,7 @@ function openBook(x) {
   const t = L(), { ICON } = ctx;
   const el = overlay('book', `<form class="sheet lg-book" data-stop="1">${head(x.name)}
     ${photoOf(x.id) ? `<img class="lg-photo" src="${photoOf(x.id)}" alt="" />` : ''}
+    ${x.description ? `<p class="lg-meta lg-desc">${esc(x.description)}</p>` : ''}
     <p class="lg-meta">${esc(x.code)}${x.location ? ` · ${t.place} ${esc(x.location)}` : ''}${x.maker ? ` · ${esc(x.maker)}${x.maker_no ? ` ${esc(x.maker_no)}` : ''}` : ''}</p>
     <div class="lg-stock"><span>${t.stock}</span><b>${x.stock}</b><span>${esc(x.unit)}</span></div>
     <div class="lg-qty"><button type="button" class="icon" data-step="-1" aria-label="-1">−</button>
@@ -352,6 +353,7 @@ function openArticle(x) {
   const t = L(), neu = !x.id;
   const el = overlay('art', `<form class="sheet lg-art exp-sheet" data-stop="1">${head(neu ? t.newArt : t.edit)}
     <label class="fld"><span>${t.name}</span><input name="name" required maxlength="120" value="${esc(x.name || '')}" /></label>
+    <label class="fld"><span>${t.desc}</span><input name="description" maxlength="120" value="${esc(x.description || '')}" placeholder="${t.descPh}" /></label>
     <label class="fld"><span>${t.cat}</span><input name="category" maxlength="60" list="lg-cats" value="${esc(x.category || '')}" placeholder="${t.catPh}" /></label>
     <datalist id="lg-cats">${[...new Set((LS.articles || []).map((r) => r.category).filter(Boolean))].sort().map((c) => `<option value="${esc(c)}"></option>`).join('')}</datalist>
     <div class="lg-ph">${photoOf(x.id) ? `<img src="${photoOf(x.id)}" alt="" />` : `<span>${ctx.ICON.camera}</span>`}
@@ -399,7 +401,7 @@ function openArticle(x) {
       name, code: f.code.value.trim() || nextCode(), unit: f.unit.value.trim() || 'Stk',
       location: f.location.value.trim(), min_stock: Math.max(0, parseInt(f.min.value, 10) || 0),
       alarm: f.alarm.checked, maker: f.maker.value.trim(), maker_no: f.maker_no.value.trim(), eldas: f.eldas.value.trim(),
-      category: f.category.value.trim(),
+      category: f.category.value.trim(), description: f.description.value.trim(),
     };
     if (!neu) row.active = f.active.checked;
     f.querySelector('[type=submit]').disabled = true;
@@ -467,6 +469,7 @@ async function labelsPdf(items) {
       if (cur) lines.push(cur);
       let y = cy + lh - 7.5;
       for (const ln of lines.slice(0, 2)) { page.drawText(ln, { x: mm(tx), y: mm(y), size: 11, font: bold, maxWidth: tw }); y -= 4.6; }
+      if (lines.length < 2 && x.description) page.drawText(winAnsi(x.description), { x: mm(tx), y: mm(y + 0.6), size: 8.5, font, maxWidth: tw });
       const sub = [x.code, x.location ? `${t.place} ${x.location}` : ''].filter(Boolean).join('   ');
       page.drawText(winAnsi(sub), { x: mm(tx), y: mm(by + bh + 2.2), size: 8.5, font, color: rgb(0.2, 0.2, 0.2), maxWidth: tw });
     }
@@ -541,7 +544,7 @@ async function excelExport() {
       const low = x.min_stock > 0 && x.stock <= x.min_stock;
       body.push([
         cell('', { height: ROWPT }),
-        cell(x.name, { align: 'left', fontWeight: 'bold', fontSize: 13 }),
+        cell(x.description ? `${x.name}\n${x.description}` : x.name, { align: 'left', fontWeight: 'bold', fontSize: 13, wrap: true }),
         cell(x.maker || ''), num(x.maker_no), num(x.eldas),
         cell(x.code, { fontWeight: 'bold', fontSize: 13, textColor: RED }),
         cell(x.location || ''),
