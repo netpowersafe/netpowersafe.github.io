@@ -5,7 +5,7 @@ import { dayKey, hhmm, fmtDate } from './time.js';
 
 const TXT = {
   de: {
-    tab: 'Lager', scan: 'Scannen', codePh: 'Code eintippen oder Scanner', search: 'Artikel suchen',
+    tab: 'Lager', count: (n) => (n === 1 ? '1 Artikel' : `${n} Artikel`), scan: 'Scannen', codePh: 'Code eintippen oder Scanner', search: 'Artikel suchen',
     stock: 'Bestand', low: 'unter Minimum', lowN: (n) => (n === 1 ? '1 Artikel unter Mindestbestand' : `${n} Artikel unter Mindestbestand`), empty: 'Noch keine Artikel. Als Admin oben "Neuer Artikel" wählen.',
     emptyEmp: 'Noch keine Artikel im Lager.', noHit: 'Kein Artikel gefunden.',
     mine: 'Meine letzten Buchungen', all: 'Letzte Buchungen (alle)',
@@ -27,7 +27,7 @@ const TXT = {
     yes: 'ja', file: 'Lager', fileLabels: 'Etiketten', noActive: 'Keine aktiven Artikel', loading: 'Wird geladen …',
   },
   fr: {
-    tab: 'Stock', scan: 'Scanner', codePh: 'Saisir le code ou scanner', search: 'Chercher un article',
+    tab: 'Stock', count: (n) => (n === 1 ? '1 article' : `${n} articles`), scan: 'Scanner', codePh: 'Saisir le code ou scanner', search: 'Chercher un article',
     stock: 'Stock', low: 'sous le minimum', lowN: (n) => (n === 1 ? '1 article sous le stock minimum' : `${n} articles sous le stock minimum`), empty: 'Aucun article. En tant qu\'admin, choisir "Nouvel article".',
     emptyEmp: 'Aucun article en stock.', noHit: 'Aucun article trouvé.',
     mine: 'Mes derniers mouvements', all: 'Derniers mouvements (tous)',
@@ -100,9 +100,13 @@ export function viewLager() {
   const lowN = (LS.articles || []).filter((x) => x.active && x.min_stock > 0 && x.stock <= x.min_stock).length;
   const move = (m, who) => `<li><div><b>${esc(m.articles?.name || m.article || '')}</b><small>${when(m.ts)}${who ? ` · ${esc(who)}` : ''}${m.project ? ` · ${esc(m.project)}` : ''}${m.note ? ` · ${esc(m.note)}` : ''}</small></div>
     <div class="r"><b class="${m.delta < 0 ? 'neg' : 'pos'}">${qtyTxt(m.delta)}</b><small>${t.stock} ${m.stock_after}</small></div></li>`;
+  const nAct = (LS.articles || []).filter((x) => x.active).length;
   return `
-  <button class="big go cam lg-scanbtn" data-act="lgscan">${ICON.camera}<span>${t.scan}</span></button>
-  <form class="lg-code" data-lgform="code"><input name="code" autocomplete="off" autocapitalize="characters" enterkeyhint="go" placeholder="${t.codePh}" /></form>
+  <div class="bandhead"><div class="weeknav"><span class="lg-sp"></span><div><b>${t.tab}</b><small>${t.count(nAct)}</small></div><span class="lg-sp"></span></div></div>
+  <section class="card lg-top">
+    <button class="big go cam lg-scanbtn" data-act="lgscan">${ICON.camera}<span>${t.scan}</span></button>
+    <form class="lg-code" data-lgform="code"><input name="code" autocomplete="off" autocapitalize="characters" enterkeyhint="go" placeholder="${t.codePh}" /></form>
+  </section>
   ${adm ? `<div class="exp-alt lg-adm">
     <button class="link exp-pick" data-act="lgnew">${ICON.pen}<span>${t.newArt}</span></button>
     <button class="link exp-pick" data-act="lglabels">${ICON.image}<span>${t.labels}</span></button>

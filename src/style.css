@@ -911,3 +911,12 @@ nav button { font-size: 14px; }
 .lg-scanbtn { width: 100%; }
 .lg-list .r b.neg { color: var(--neg); } .lg-list .r b.pos { color: var(--pos); }
 .lg-book .fld { margin-top: 10px; }
+.lg-sp { width: 40px; }
+.lg-top { padding: 12px; }
+.lg-top .lg-scanbtn { margin-top: 0; }
+.lg-top .lg-code { margin: 10px 0 0; }
+.lg-adm { display: flex; flex-wrap: wrap; justify-content: center; gap: 0 8px; }
+.lg-adm .exp-pick { font-size: 13.5px; padding: 8px 4px; }
+.lg-adm .exp-pick { margin: 2px 0; }
+/* iOS: kein Gummiband-Effekt der ganzen Seite (sonst rutscht die Reiterleiste bei kurzen Seiten mit nach oben) */
+html, body { overscroll-behavior-y: none; }
