@@ -116,7 +116,7 @@ export function viewLager() {
     <div class="r"><b class="${m.delta < 0 ? 'neg' : 'pos'}">${qtyTxt(m.delta)}</b><small>${t.stock} ${m.stock_after}</small></div></li>`;
   const nAct = (LS.articles || []).filter((x) => x.active).length;
   return `
-  <div class="bandhead"><div class="greet"><h2>${t.tab}</h2><p>${t.count(nAct)}</p></div></div>
+  <div class="bandhead"><div class="greet lg-greet"><h2>${t.tab}</h2><p>${t.count(nAct)}</p></div></div>
   <section class="card lg-top">
     <button class="big go cam lg-scanbtn" data-act="lgscan">${ICON.camera}<span>${t.scan}</span></button>
     <form class="lg-code" data-lgform="code"><input name="code" autocomplete="off" autocapitalize="characters" enterkeyhint="go" placeholder="${t.codePh}" /></form>

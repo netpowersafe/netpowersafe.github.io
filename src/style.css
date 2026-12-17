@@ -929,3 +929,10 @@ body { min-height: 100vh; }
 .lg-ph > img, .lg-ph > span { width: 88px; height: 88px; flex: 0 0 88px; border-radius: 12px; object-fit: contain; background: #fff; border: 1px solid var(--line); display: grid; place-items: center; color: var(--muted); }
 .lg-ph .exp-pick { display: flex; align-items: center; gap: 6px; margin: 0; }
 .lg-frame { inset: 34% 6%; }
+
+/* Lager-Titel: zentriert, am PC grösser */
+.bandhead .greet.lg-greet { text-align: center; }
+@media (min-width: 700px) {
+  .bandhead .greet.lg-greet h2 { font-size: 34px; }
+  .bandhead .greet.lg-greet p { font-size: 18px; margin-top: 6px; }
+}
