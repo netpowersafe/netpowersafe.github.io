@@ -52,7 +52,7 @@ self.addEventListener('push', (e) => {
   try { data = e.data ? e.data.json() : {}; } catch { data = { body: e.data?.text() }; }
   e.waitUntil(self.registration.showNotification(data.title || 'Stempeluhr', {
     body: data.body || 'Du bist noch eingestempelt.',
-    icon: './icon-192.png',
+    icon: './icon-192.png?v=6',
     badge: './icon-monochrome-512.png',
     tag: data.tag || 'stempeluhr-reminder',
     data: { url: './' },
