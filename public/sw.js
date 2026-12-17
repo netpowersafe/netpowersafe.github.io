@@ -1,5 +1,5 @@
 // Service Worker: Offline-Betrieb + Push-Benachrichtigungen
-const CACHE = 'stempeluhr-v5';   // neue Version -> alter Cache (inkl. alter Icons) wird gelöscht
+const CACHE = 'stempeluhr-v6';   // neue Version -> alter Cache (inkl. alter Icons) wird gelöscht
 const SHELL = ['./', './manifest.webmanifest', './logo.png'];
 
 self.addEventListener('install', (e) => {
@@ -23,7 +23,7 @@ self.addEventListener('fetch', (e) => {
   // Seite selbst: immer zuerst Netz (immer neueste Version), offline aus dem Cache
   if (req.mode === 'navigate') {
     e.respondWith(
-      fetch(req)
+      fetch(req, { cache: 'no-cache' })   // HTTP-Cache von GitHub Pages (10 min) umgehen -> Updates sofort sichtbar
         .then((res) => { const copy = res.clone(); caches.open(CACHE).then((c) => c.put('./', copy)); return res; })
         .catch(() => caches.match('./')),
     );
