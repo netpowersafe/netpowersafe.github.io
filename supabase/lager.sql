@@ -19,14 +19,13 @@ create table if not exists public.articles (
 create table if not exists public.stock_moves (
   id bigint generated always as identity primary key,
   article_id uuid not null references public.articles on delete restrict,
-  user_id uuid not null default auth.uid() references auth.users on delete set null,
+  user_id uuid default auth.uid() references auth.users on delete set null,   -- leer, falls Konto gelöscht
   delta int not null check (delta <> 0),       -- negativ = Entnahme, positiv = Zugang
   stock_after int not null,
   project text not null default '',            -- Projekt- oder Incident-Nummer (Pflicht bei Entnahme)
   note text not null default '',
   ts timestamptz not null default now()
 );
-alter table public.stock_moves alter column user_id drop not null;
 create index if not exists stock_moves_article_ts on public.stock_moves (article_id, ts desc);
 create index if not exists stock_moves_user_ts on public.stock_moves (user_id, ts desc);
 
