@@ -2128,6 +2128,30 @@ document.addEventListener('visibilitychange', () => {
 window.addEventListener('online', () => { if (S.user) flushQueue().then(render); });
 window.addEventListener('offline', () => render());
 
+// ---------------- iOS-Fehler: Ansicht bleibt nach der Tastatur zu kurz ----------------
+// In der Home-Bildschirm-App (standalone) schrumpft iOS die Ansicht manchmal nach dem Tippen in ein Feld
+// und gibt die Höhe erst nach dem Beenden der App zurück. Dann sitzt die Reiterleiste ~60 px zu hoch.
+// Abhilfe: Seite kurz aus- und wieder einblenden, damit WebKit die Höhe neu misst.
+(() => {
+  const standalone = navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
+  if (!standalone || !/iPhone|iPad|iPod/.test(navigator.userAgent)) return;
+  const full = () => (matchMedia('(orientation: portrait)').matches ? screen.height : screen.width);
+  let maxH = Math.max(innerHeight, full());
+  const heal = () => {
+    if (document.activeElement?.matches?.('input,textarea,select')) return;   // Tastatur ist offen: gewollt kleiner
+    maxH = Math.max(maxH, innerHeight);
+    if (innerHeight >= maxH - 4) return;
+    const y = scrollY, b = document.body;
+    b.style.display = 'none'; void b.offsetHeight; b.style.display = '';
+    scrollTo(0, y);
+  };
+  document.addEventListener('focusout', () => setTimeout(heal, 150));
+  addEventListener('orientationchange', () => { maxH = 0; setTimeout(() => { maxH = Math.max(innerHeight, full()); }, 400); });
+  addEventListener('pageshow', () => setTimeout(heal, 300));
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) setTimeout(heal, 300); });
+  setTimeout(heal, 600);
+})();
+
 // ---------------- Service Worker + Push ----------------
 const FN_URL = `${URL_}/functions/v1/reminder`;
 let swReg = null;

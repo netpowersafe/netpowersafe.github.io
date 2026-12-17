@@ -920,3 +920,4 @@ nav button { font-size: 14px; }
 .lg-adm .exp-pick { margin: 2px 0; }
 /* iOS: kein Gummiband-Effekt der ganzen Seite (sonst rutscht die Reiterleiste bei kurzen Seiten mit nach oben) */
 html, body { overscroll-behavior-y: none; }
+body { min-height: 100vh; }
