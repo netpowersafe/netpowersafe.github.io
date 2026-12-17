@@ -1,6 +1,6 @@
 {
-  "name": "Stempeluhr NPS",
-  "short_name": "Stempeluhr",
+  "name": "NetPowerSafe",
+  "short_name": "NetPowerSafe",
   "start_url": "./",
   "display": "standalone",
   "background_color": "#0d0e11",
