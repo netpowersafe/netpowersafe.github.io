@@ -10,12 +10,13 @@ Persönliche Zeiterfassung (Marian Schomburg, Net Powersafe SA). Statische Web-A
 - Ferienkalender 2026–2029 (Ferien, ½ Ferien, Krank) und automatische Feiertage VD
 - Wochen-PDF jeden Montag automatisch (GitHub Action) mit Archiv zum Download
 - Keep-alive alle 2 Tage gegen das Pausieren von Supabase Free
+- Lager: Artikel mit Barcode/QR, Entnahme/Zugang per Handykamera oder Bluetooth-Scanner, Protokoll (wer, was, wann, wie viel), Excel-Export und QR-Etiketten (A4, 3 × 8 à 70 × 37 mm)
 
 ## Struktur
 ```
 src/            App (main.js), Logik (lib/calc.js), PDF (lib/pdf.js), Feiertage, Konfiguration
 public/logo.png Firmenlogo fürs PDF (PNG oder JPG, hier ablegen)
-supabase/       schema.sql
+supabase/       schema.sql, expenses.sql, reminder.sql, lager.sql
 scripts/        weekly-report.mjs, keepalive.mjs, test-calc.mjs
 .github/        Deploy, Wochen-PDF, Keep-alive
 ```

@@ -876,3 +876,37 @@ html[data-ui="nps"] .slider.stop { --sc: #8f2a33; } html[data-ui="nps"][data-the
 html[data-ui="nps"] .slider.go { --sc: #2f6e48; } html[data-ui="nps"][data-theme="weiss"] .slider.go { --sc: #2f7d50; }
 /* Zahlen neutral: Vorzeichen zeigt plus/minus, Farbe bleibt ruhig (Diagramme behalten ihre Farben) */
 html[data-ui="nps"] :is(b, span, td, div, small, strong).pos, html[data-ui="nps"] :is(b, span, td, div, small, strong).neg { color: var(--text); }
+
+/* ---------------- Lager ---------------- */
+.tabbar { grid-template-columns: repeat(5, 1fr); }
+.tabbar .ind { width: 20%; }
+nav button { font-size: 14px; }
+.lg-code { margin: 12px 0 4px; }
+.lg-code input, .lg-search { width: 100%; height: 46px; padding: 0 14px; font-size: 16px; border-radius: 12px; border: 1px solid var(--line);
+  background: var(--card); color: var(--text); box-sizing: border-box; }
+.lg-search { margin: 4px 0 12px; }
+.lg-adm { margin-bottom: 6px; }
+.lg-list li.off { opacity: .5; }
+.lg-list li > div:first-child { min-width: 0; }
+.lg-list li > div:first-child b { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.lg-list .r { text-align: right; flex: none; }
+.lg-list .r b { font-variant-numeric: tabular-nums; font-size: 17px; }
+.lg-ov { z-index: 40; }
+.lg-meta { margin: -6px 0 10px; color: var(--muted); font-size: 14px; }
+.lg-stock { display: flex; align-items: baseline; justify-content: center; gap: 8px; margin: 6px 0 14px; color: var(--muted); }
+.lg-stock b { font-size: 44px; color: var(--text); font-variant-numeric: tabular-nums; line-height: 1; }
+.lg-qty { display: grid; grid-template-columns: 56px 1fr 56px; gap: 10px; align-items: center; margin-bottom: 12px; }
+.lg-qty .icon { height: 56px; width: 56px; font-size: 28px; border-radius: 14px; border: 1px solid var(--line); background: var(--bg); color: var(--text); cursor: pointer; }
+.lg-qty input { height: 56px; text-align: center; font-size: 26px; font-weight: 700; border-radius: 14px; border: 1px solid var(--line);
+  background: var(--card); color: var(--text); width: 100%; box-sizing: border-box; font-variant-numeric: tabular-nums; }
+.lg-dir { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 14px; }
+.lg-dir .big { padding: 18px 8px; font-size: 19px; }
+.lg-err { color: var(--neg); margin: 8px 2px 0; font-size: 14px; }
+.lg-h { margin: -4px 2px 0; }
+.lg-chk { display: flex; gap: 10px; align-items: center; font-size: 15px; }
+.lg-chk input { width: 20px; height: 20px; }
+.lg-cam { position: relative; border-radius: 14px; overflow: hidden; background: #000; aspect-ratio: 4 / 3; }
+.lg-cam video { width: 100%; height: 100%; object-fit: cover; display: block; }
+.lg-frame { position: absolute; inset: 18% 12%; border: 3px solid rgba(255,255,255,.85); border-radius: 14px; box-shadow: 0 0 0 999px rgba(0,0,0,.25); }
+.lg-scanbtn { width: 100%; }
+.lg-list .r b.neg { color: var(--neg); } .lg-list .r b.pos { color: var(--pos); }

@@ -12,6 +12,7 @@ import { applyProfile, withProfile, withProfileSync, nameFromEmail } from './lib
 import { backupSupported, backupState, chooseFolder, runBackup } from './lib/backup.js';
 import { fmtChf as chfOf, vacationAccount, upcomingHolidays, forecastMonthEnd, workStats, timeOfDay } from './lib/extras.js';
 import { parseReceipt, expenseTotals, fmtChf, CATEGORIES, PHOTO_CATS, kmAmount, lastWorkday, cleanRoute } from './lib/receipt.js';
+import { initLager, loadLager, viewLager, lagerAct, lagerInput, lagerSubmit, lagerTab, resetLager } from './lib/lager.js';
 import { groupByDay, dayStats, dayTargets, weekStats, saldoThrough, validateDay, rangeStats, saldoAt, dayRecord, lawBreak } from './lib/calc.js';
 
 const URL_ = import.meta.env.VITE_SUPABASE_URL;
@@ -779,6 +780,12 @@ async function saveFile(bytes, name, type = 'application/pdf') {
   const a = document.createElement('a');
   a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 30000);
+}
+
+// ---- Lager ----
+initLager({ sb, S, esc, ICON, toast, render: () => render(), saveFile, lang: () => prefs.lang });
+function openLager() {
+  loadLager().catch((e) => toast(isNetErr(e) ? (prefs.lang === 'fr' ? 'Le stock nécessite Internet' : 'Lager geht nur mit Internet') : T().error + e.message, true));
 }
 
 async function periodPdf(key, D = S, prof = null) {
@@ -1808,11 +1815,11 @@ async function expenseDraftPdf() {
 
 // ---------------- Rendern ----------------
 // ---------------- Seiten-Slider + Animationen ----------------
-const VIEWS = ['stamp', 'week', 'expenses', 'archive'];
+const VIEWS = ['stamp', 'week', 'expenses', 'archive', 'lager'];
 const EASE = 'cubic-bezier(.22,1,.36,1)';               // weiches Auslaufen (easeOutQuint)
 let shownIdx = 0, dragDx = 0, enterAnim = null;   // enterAnim: 'sheet' | 'drawer' – nur beim Öffnen animieren
 const segPrev = {};
-const viewOf = (v) => (v === 'stamp' ? viewStamp() : v === 'week' ? viewWeek() : v === 'expenses' ? viewExpenses() : viewArchive());
+const viewOf = (v) => (v === 'stamp' ? viewStamp() : v === 'week' ? viewWeek() : v === 'expenses' ? viewExpenses() : v === 'lager' ? viewLager() : viewArchive());
 
 function animateAfterRender() {
   const pager = app.querySelector('.pager');
@@ -1893,6 +1900,7 @@ app.addEventListener('touchend', () => {
   dragDx = tc.dx;
   if (VIEWS[next] === 'expenses' && S.view !== 'expenses') loadExpenses().catch(() => {});
   if (VIEWS[next] === 'archive' && S.view !== 'archive') loadReports().then(() => setTimeout(render, 500)).catch(() => {});
+  if (VIEWS[next] === 'lager' && S.view !== 'lager') openLager();
   S.view = VIEWS[next];
   render();
 });
@@ -1902,6 +1910,7 @@ app.addEventListener('keydown', (e) => { if (e.key === 'Enter' && (e.target.data
 app.addEventListener('input', (e) => {
   const t = e.target;
   if (t.type === 'date' && t.nextElementSibling?.classList.contains('dv')) t.nextElementSibling.textContent = t.value ? fmtDate(t.value) : '–';
+  if (lagerInput(t)) return;
   if (t.dataset.adm === 'emails') { S.admEmails = t.value; return; }
   if (t.dataset.note) { S.noteDraft = { day: t.dataset.note, v: t.value }; return; }
   if (t.dataset.ednote && S.editor) { S.editor.note = t.value; return; }
@@ -1971,7 +1980,7 @@ function render() {
     <button class="mi" role="menuitem" data-act="settings">${ICON.gear}<span>${L.settings}</span></button>
     <button class="mi mi-out" role="menuitem" data-act="logout">${ICON.out}<span>${L.logout}</span></button></div></div></header>
   <main><div class="pager">${VIEWS.map((v) => `<section class="page ${v === S.view ? 'active' : ''}"><div class="page-in">${viewOf(v)}</div></section>`).join('')}</div></main>
-  <nav><div class="tabbar"><span class="ind"></span>${tab('stamp', L.tabStamp)}${tab('week', L.tabWeek)}${tab('expenses', L.tabExp)}${tab('archive', L.tabArchive)}</div></nav>
+  <nav><div class="tabbar"><span class="ind"></span>${tab('stamp', L.tabStamp)}${tab('week', L.tabWeek)}${tab('expenses', L.tabExp)}${tab('archive', L.tabArchive)}${tab('lager', lagerTab())}</div></nav>
   ${S.editor ? viewEditor() : ''}
   ${S.drawer ? viewDrawer() : ''}
   ${S.settings ? viewSettings() : ''}
@@ -1989,6 +1998,7 @@ function render() {
 }
 
 app.addEventListener('submit', async (e) => {
+  if (e.target.dataset.lgform) { e.preventDefault(); lagerSubmit(e.target); return; }
   if (e.target.id === 'setpw') { e.preventDefault(); return submitNewPw(new FormData(e.target)); }
   if (e.target.id !== 'login') return;
   e.preventDefault();
@@ -2029,11 +2039,12 @@ app.addEventListener('click', async (e) => {
   const a = el.dataset.act;
   // Klick im Sheet soll das Modal nicht schliessen
   if (a === 'setclose' && e.target.closest('[data-stop]') && !e.target.closest('.icon')) return;
+  if (a.startsWith('lg') && lagerAct(a, el)) return;
   if (a === 'in') stamp(['in']);
   else if (a === 'out') stamp(todayInfo().st.state === 'break' ? ['break_end', 'out'] : ['out']);
   else if (a === 'pause') stamp(['break_start']);
   else if (a === 'pause_end') stamp(['break_end']);
-  else if (a === 'view') { S.view = el.dataset.v; if (S.view === 'expenses') loadExpenses().catch(() => {}); if (S.view === 'archive') loadReports().then(() => setTimeout(render, 500)).catch(() => {}); render(); }
+  else if (a === 'view') { S.view = el.dataset.v; if (S.view === 'expenses') loadExpenses().catch(() => {}); if (S.view === 'archive') loadReports().then(() => setTimeout(render, 500)).catch(() => {}); if (S.view === 'lager') openLager(); render(); }
   else if (a === 'wprev') { S.weekMonday = addDays(S.weekMonday, -7); render(); }
   else if (a === 'wnext') { S.weekMonday = addDays(S.weekMonday, 7); render(); }
   else if (a === 'edit') openEditor(el.dataset.day);
@@ -2237,6 +2248,7 @@ sb.auth.onAuthStateChange((_ev, session) => {
     S.locked = false; S.profile = null; S.admUsers = null; S.admSel = null; S.admNew = null;
     S.entries = []; S.byDay = new Map(); S.absences = new Map(); S.notes = new Map(); S.reports = []; S.noteDraft = null;
     S.expenses = []; S.expReports = []; S.thumbs = {}; S.exp = null; S.editor = null; S.settings = false; S.drawer = false;
+    resetLager(); if (S.view === 'lager') S.view = 'stamp';
   }
   if (S.user) {
     const r = lockRec();

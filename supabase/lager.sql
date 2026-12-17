@@ -1,0 +1,103 @@
+-- Lager: Artikel im Regal, Barcode/QR, Buchungen (Entnahme/Zugang) mit Protokoll
+-- Alle angemeldeten Mitarbeiter sehen Artikel + Bestand und buchen über lager_buchen().
+-- Artikel anlegen/ändern und das ganze Protokoll: nur Admin (profiles.is_admin).
+
+create table if not exists public.articles (
+  id uuid primary key default gen_random_uuid(),
+  code text not null unique check (length(trim(code)) between 1 and 64),   -- Inhalt von Barcode/QR
+  name text not null check (length(trim(name)) between 1 and 120),
+  unit text not null default 'Stk',
+  location text not null default '',          -- Regalplatz, z. B. "A3"
+  min_stock int not null default 0 check (min_stock >= 0),
+  stock int not null default 0 check (stock >= 0),
+  active boolean not null default true,
+  created_at timestamptz not null default now()
+);
+
+create table if not exists public.stock_moves (
+  id bigint generated always as identity primary key,
+  article_id uuid not null references public.articles on delete restrict,
+  user_id uuid not null default auth.uid() references auth.users on delete set null,
+  delta int not null check (delta <> 0),       -- negativ = Entnahme, positiv = Zugang
+  stock_after int not null,
+  note text not null default '',
+  ts timestamptz not null default now()
+);
+alter table public.stock_moves alter column user_id drop not null;
+create index if not exists stock_moves_article_ts on public.stock_moves (article_id, ts desc);
+create index if not exists stock_moves_user_ts on public.stock_moves (user_id, ts desc);
+
+alter table public.articles enable row level security;
+alter table public.stock_moves enable row level security;
+
+drop policy if exists read_all on public.articles;
+drop policy if exists admin_write on public.articles;
+create policy read_all on public.articles for select to authenticated using (true);
+create policy admin_write on public.articles for all to authenticated
+  using ((select public.is_admin())) with check ((select public.is_admin()));
+
+-- Bestand nur über lager_buchen() ändern (auch nicht als Admin direkt)
+create or replace function public.guard_article_stock()
+returns trigger language plpgsql set search_path = public as $$
+begin
+  if current_user = 'authenticated' and new.stock is distinct from old.stock then
+    raise exception 'Bestand nur über Buchungen ändern';
+  end if;
+  return new;
+end $$;
+drop trigger if exists guard_article_stock on public.articles;
+create trigger guard_article_stock before update on public.articles
+  for each row execute function public.guard_article_stock();
+-- Neue Artikel starten bei 0; Anfangsbestand wird als Buchung erfasst
+create or replace function public.guard_article_insert()
+returns trigger language plpgsql set search_path = public as $$
+begin
+  if current_user = 'authenticated' then new.stock := 0; end if;
+  new.code := trim(new.code);
+  return new;
+end $$;
+drop trigger if exists guard_article_insert on public.articles;
+create trigger guard_article_insert before insert on public.articles
+  for each row execute function public.guard_article_insert();
+
+-- Protokoll: eigene Buchungen sehen alle, alle Buchungen nur der Admin. Schreiben nur über die Funktion.
+drop policy if exists read_own_or_admin on public.stock_moves;
+create policy read_own_or_admin on public.stock_moves for select to authenticated
+  using (user_id = (select auth.uid()) or (select public.is_admin()));
+
+-- Buchen: sperrt die Zeile, verhindert Bestand unter 0, schreibt Protokoll
+create or replace function public.lager_buchen(p_article uuid, p_delta int, p_note text default '')
+returns int language plpgsql security definer set search_path = public as $$
+declare cur int; nxt int;
+begin
+  if auth.uid() is null then raise exception 'Nicht angemeldet'; end if;
+  if exists (select 1 from public.profiles where user_id = auth.uid() and disabled) then
+    raise exception 'Konto deaktiviert';
+  end if;
+  if p_delta is null or p_delta = 0 or abs(p_delta) > 100000 then raise exception 'Ungültige Menge'; end if;
+  select stock into cur from public.articles where id = p_article and active for update;
+  if not found then raise exception 'Artikel nicht gefunden'; end if;
+  nxt := cur + p_delta;
+  if nxt < 0 then raise exception 'Nicht genug am Lager (Bestand %)', cur using errcode = 'P0001'; end if;
+  update public.articles set stock = nxt where id = p_article;
+  insert into public.stock_moves (article_id, user_id, delta, stock_after, note)
+    values (p_article, auth.uid(), p_delta, nxt, left(coalesce(trim(p_note), ''), 200));
+  return nxt;
+end $$;
+revoke all on function public.lager_buchen(uuid, int, text) from public, anon;
+grant execute on function public.lager_buchen(uuid, int, text) to authenticated;
+
+-- Namen zum Protokoll (Admin), da profiles nur eigene Zeile zeigt
+create or replace function public.lager_protokoll(p_from timestamptz default now() - interval '365 days')
+returns table (ts timestamptz, code text, article text, unit text, delta int, stock_after int, note text, who text)
+language sql stable security definer set search_path = public as $$
+  select m.ts, a.code, a.name, a.unit, m.delta, m.stock_after, m.note,
+         coalesce(nullif(p.name, ''), p.email, '?')
+  from public.stock_moves m
+  join public.articles a on a.id = m.article_id
+  left join public.profiles p on p.user_id = m.user_id
+  where public.is_admin() and m.ts >= p_from
+  order by m.ts desc
+$$;
+revoke all on function public.lager_protokoll(timestamptz) from public, anon;
+grant execute on function public.lager_protokoll(timestamptz) to authenticated;
