@@ -950,3 +950,6 @@ body { min-height: 100vh; }
 .lg-more { display: flex; justify-content: center; margin: 4px 0 12px; }
 .lg-toggle { justify-content: flex-end; margin: -4px 2px 6px; }
 .lg-toggle .link { font-size: 13.5px; }
+/* Umschalter im roten Band: aktiver Reiter immer weiss mit roter Schrift (auch im dunklen Design), wie im Archiv */
+html[data-ui="nps"] .bandhead .seg.lg-seg .ind, html[data-ui="nps"][data-theme] .bandhead .seg.lg-seg .ind { background: #fff; }
+html[data-ui="nps"] .bandhead .seg.lg-seg { margin-bottom: 0; }
