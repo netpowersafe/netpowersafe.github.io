@@ -1,6 +1,6 @@
 import { defineConfig } from 'vite';
 
-// base './' damit die App unter https://<user>.github.io/<repo>/ läuft
+// base "./": läuft unter https://netpowersafe.github.io/ und unter Unterpfaden
 export default defineConfig({
   base: './',
 });
