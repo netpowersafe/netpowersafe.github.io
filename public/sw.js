@@ -54,7 +54,7 @@ self.addEventListener('push', (e) => {
     body: data.body || 'Du bist noch eingestempelt.',
     icon: './icon-192.png',
     badge: './icon-monochrome-512.png',
-    tag: 'stempeluhr-reminder',
+    tag: data.tag || 'stempeluhr-reminder',
     data: { url: './' },
   }));
 });

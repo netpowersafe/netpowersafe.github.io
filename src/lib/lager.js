@@ -13,6 +13,8 @@ const TXT = {
     unknown: (c) => `Unbekannter Code: ${c}`, camHint: 'Barcode oder QR-Code ins Bild halten',
     camErr: 'Kamera nicht verfügbar. Bitte Kamerazugriff erlauben oder den Code eintippen.',
     take: 'Entnehmen', add: 'Hinzufügen', qty: 'Menge', note: 'Notiz (freiwillig)', notePh: 'z. B. Baustelle',
+    proj: 'Projekt- oder Incident-Nr.', projTake: 'Projekt- oder Incident-Nr. (Pflicht bei Entnahme)', projPh: 'z. B. P-2026-114 oder INC-778', needProj: 'Bitte Projekt- oder Incident-Nummer eingeben',
+    alarm: 'Push-Nachricht an Admin bei Mindestbestand',
     took: (n, u, s) => `${n} ${u} entnommen · Bestand ${s}`, added: (n, u, s) => `${n} ${u} hinzugefügt · Bestand ${s}`,
     badQty: 'Bitte eine Menge ab 1 eingeben', edit: 'Artikel bearbeiten', place: 'Regalplatz',
     code: 'Code (Barcode/QR)', codeHint: 'Leer lassen = neue NPS-Nummer. Oder vorhandenen Hersteller-Barcode scannen.',
@@ -21,7 +23,7 @@ const TXT = {
     dupCode: 'Diesen Code gibt es schon', label1: 'Etikett dieses Artikels (PDF)', startNote: 'Anfangsbestand',
     offline: 'Lager geht nur mit Internet', error: 'Fehler: ', who: 'Mitarbeiter',
     xBestand: 'Bestand', xBuch: 'Buchungen', xCols: ['Code', 'Artikel', 'Einheit', 'Regalplatz', 'Bestand', 'Mindestbestand', 'Unter Minimum'],
-    xMoves: ['Datum/Zeit', 'Mitarbeiter', 'Code', 'Artikel', 'Menge', 'Einheit', 'Bestand danach', 'Notiz'],
+    xMoves: ['Datum/Zeit', 'Mitarbeiter', 'Code', 'Artikel', 'Menge', 'Einheit', 'Bestand danach', 'Projekt/Incident', 'Notiz'],
     yes: 'ja', file: 'Lager', fileLabels: 'Etiketten', noActive: 'Keine aktiven Artikel', loading: 'Wird geladen …',
   },
   fr: {
@@ -33,6 +35,8 @@ const TXT = {
     unknown: (c) => `Code inconnu : ${c}`, camHint: 'Placer le code-barres ou QR dans l\'image',
     camErr: 'Caméra non disponible. Autoriser l\'accès ou saisir le code.',
     take: 'Retirer', add: 'Ajouter', qty: 'Quantité', note: 'Remarque (facultatif)', notePh: 'p. ex. chantier',
+    proj: 'N° de projet ou d\'incident', projTake: 'N° de projet ou d\'incident (obligatoire pour un retrait)', projPh: 'p. ex. P-2026-114 ou INC-778', needProj: 'Saisir le n° de projet ou d\'incident',
+    alarm: 'Notification push à l\'admin au stock minimum',
     took: (n, u, s) => `${n} ${u} retiré(s) · stock ${s}`, added: (n, u, s) => `${n} ${u} ajouté(s) · stock ${s}`,
     badQty: 'Saisir une quantité d\'au moins 1', edit: 'Modifier l\'article', place: 'Emplacement',
     code: 'Code (code-barres/QR)', codeHint: 'Laisser vide = nouveau numéro NPS. Ou scanner le code-barres du fabricant.',
@@ -41,7 +45,7 @@ const TXT = {
     dupCode: 'Ce code existe déjà', label1: 'Étiquette de cet article (PDF)', startNote: 'Stock initial',
     offline: 'Le stock nécessite Internet', error: 'Erreur : ', who: 'Collaborateur',
     xBestand: 'Stock', xBuch: 'Mouvements', xCols: ['Code', 'Article', 'Unité', 'Emplacement', 'Stock', 'Stock minimum', 'Sous le minimum'],
-    xMoves: ['Date/heure', 'Collaborateur', 'Code', 'Article', 'Quantité', 'Unité', 'Stock après', 'Remarque'],
+    xMoves: ['Date/heure', 'Collaborateur', 'Code', 'Article', 'Quantité', 'Unité', 'Stock après', 'Projet/incident', 'Remarque'],
     yes: 'oui', file: 'Stock', fileLabels: 'Etiquettes', noActive: 'Aucun article actif', loading: 'Chargement …',
   },
 };
@@ -66,7 +70,7 @@ export async function loadLager() {
   const { sb, S } = ctx;
   const [a, m] = await Promise.all([
     sb.from('articles').select('*').order('name'),
-    sb.from('stock_moves').select('delta,stock_after,note,ts,articles(name,unit)').eq('user_id', S.user.id).order('ts', { ascending: false }).limit(10),
+    sb.from('stock_moves').select('delta,stock_after,project,note,ts,articles(name,unit)').eq('user_id', S.user.id).order('ts', { ascending: false }).limit(10),
   ]);
   if (a.error) throw a.error;
   LS.articles = a.data;
@@ -79,6 +83,7 @@ export async function loadLager() {
   ctx.render();
 }
 
+const recentProjects = () => [...new Set(LS.mine.map((m) => m.project).filter(Boolean))].slice(0, 6);
 const find = (code) => LS.articles?.find((x) => x.code.toLowerCase() === String(code).trim().toLowerCase());
 
 // ---------------- Ansicht im Reiter ----------------
@@ -93,7 +98,7 @@ export function viewLager() {
   const list = (LS.articles || []).filter((x) => (adm || x.active)
     && (!q || `${x.name} ${x.code} ${x.location}`.toLowerCase().includes(q)));
   const lowN = (LS.articles || []).filter((x) => x.active && x.min_stock > 0 && x.stock <= x.min_stock).length;
-  const move = (m, who) => `<li><div><b>${esc(m.articles?.name || m.article || '')}</b><small>${when(m.ts)}${who ? ` · ${esc(who)}` : ''}${m.note ? ` · ${esc(m.note)}` : ''}</small></div>
+  const move = (m, who) => `<li><div><b>${esc(m.articles?.name || m.article || '')}</b><small>${when(m.ts)}${who ? ` · ${esc(who)}` : ''}${m.project ? ` · ${esc(m.project)}` : ''}${m.note ? ` · ${esc(m.note)}` : ''}</small></div>
     <div class="r"><b class="${m.delta < 0 ? 'neg' : 'pos'}">${qtyTxt(m.delta)}</b><small>${t.stock} ${m.stock_after}</small></div></li>`;
   return `
   <button class="big go cam lg-scanbtn" data-act="lgscan">${ICON.camera}<span>${t.scan}</span></button>
@@ -108,7 +113,7 @@ export function viewLager() {
     const low = x.active && x.min_stock > 0 && x.stock <= x.min_stock;
     return `<li data-act="lgopen" data-id="${x.id}" class="${x.active ? '' : 'off'}">
       <div><b>${esc(x.name)}</b><small>${esc(x.code)}${x.location ? ` · ${esc(x.location)}` : ''}${x.active ? '' : ` · ${t.inactive}`}</small></div>
-      <div class="r"><b class="${low ? 'neg' : ''}">${x.stock}</b><small>${esc(x.unit)}${x.min_stock > 0 ? ` · min. ${x.min_stock}` : ''}</small></div></li>`; }).join('')}</ul></section>`
+      <div class="r"><b class="${low ? 'neg' : ''}">${x.stock}</b><small>${esc(x.unit)}${x.min_stock > 0 ? ` · min. ${x.min_stock}` : ''}${adm && x.alarm && x.min_stock > 0 ? ' · Push' : ''}</small></div></li>`; }).join('')}</ul></section>`
     : `<p class="hint center-t">${(LS.articles || []).length ? t.noHit : adm ? t.empty : t.emptyEmp}</p>`}
   ${adm && LS.all.length ? `<h3 class="exp-h">${t.all}</h3><section class="card pad0"><ul class="list lg-list">${LS.all.map((m) => move(m, m.who)).join('')}</ul></section>`
     : LS.mine.length ? `<h3 class="exp-h">${t.mine}</h3><section class="card pad0"><ul class="list lg-list">${LS.mine.map((m) => move(m)).join('')}</ul></section>` : ''}`;
@@ -229,6 +234,8 @@ function openBook(x) {
     <div class="lg-qty"><button type="button" class="icon" data-step="-1" aria-label="-1">−</button>
       <input name="qty" type="number" inputmode="numeric" min="1" step="1" value="1" aria-label="${t.qty}" />
       <button type="button" class="icon" data-step="1" aria-label="+1">+</button></div>
+    <label class="fld"><span>${t.projTake}</span><input name="project" maxlength="40" placeholder="${t.projPh}" autocomplete="off" autocapitalize="characters" list="lg-projs" /></label>
+    <datalist id="lg-projs">${recentProjects().map((p) => `<option value="${esc(p)}"></option>`).join('')}</datalist>
     <label class="fld"><span>${t.note}</span><input name="note" maxlength="200" placeholder="${t.notePh}" autocomplete="off" /></label>
     <p class="lg-err" hidden></p>
     <div class="lg-dir"><button type="submit" class="big stop" value="-1" ${x.stock > 0 ? '' : 'disabled'}>− ${t.take}</button>
@@ -247,10 +254,12 @@ function openBook(x) {
     if (!dir) return;
     const n = parseInt(qty.value, 10);
     if (!(n >= 1)) { err.textContent = t.badQty; err.hidden = false; return; }
+    const project = f.project.value.trim();
+    if (dir < 0 && !project) { err.textContent = t.needProj; err.hidden = false; f.project.focus(); return; }
     f.querySelectorAll('button').forEach((b) => { b.disabled = true; });
-    const { data, error } = await ctx.sb.rpc('lager_buchen', { p_article: x.id, p_delta: dir * n, p_note: f.note.value.trim() });
+    const { data, error } = await ctx.sb.rpc('lager_buchen', { p_article: x.id, p_delta: dir * n, p_project: project, p_note: f.note.value.trim() });
     if (error) {
-      err.textContent = /Nicht genug/i.test(error.message) ? error.message : t.error + error.message;
+      err.textContent = /Nicht genug|Incident/i.test(error.message) ? error.message : t.error + error.message;
       err.hidden = false;
       f.querySelectorAll('button').forEach((b) => { b.disabled = false; });
       return;
@@ -280,6 +289,7 @@ function openArticle(x) {
       <label class="fld"><span>${t.min}</span><input name="min" type="number" inputmode="numeric" min="0" value="${x.min_stock ?? 0}" /></label>
       ${neu ? `<label class="fld"><span>${t.start}</span><input name="start" type="number" inputmode="numeric" min="0" value="0" /></label>` : ''}
     </div>
+    <label class="lg-chk"><input type="checkbox" name="alarm" ${x.alarm ? 'checked' : ''} /> ${t.alarm}</label>
     ${neu ? '' : `<label class="lg-chk"><input type="checkbox" name="active" ${x.active ? 'checked' : ''} /> ${t.active}</label>`}
     <p class="lg-err" hidden></p>
     <button type="submit" class="btn">${t.save}</button>
@@ -294,6 +304,7 @@ function openArticle(x) {
     const row = {
       name, code: f.code.value.trim() || nextCode(), unit: f.unit.value.trim() || 'Stk',
       location: f.location.value.trim(), min_stock: Math.max(0, parseInt(f.min.value, 10) || 0),
+      alarm: f.alarm.checked,
     };
     if (!neu) row.active = f.active.checked;
     f.querySelector('[type=submit]').disabled = true;
@@ -306,7 +317,7 @@ function openArticle(x) {
     }
     const start = neu ? Math.max(0, parseInt(f.start.value, 10) || 0) : 0;
     if (start) {
-      const b = await ctx.sb.rpc('lager_buchen', { p_article: res.data.id, p_delta: start, p_note: t.startNote });
+      const b = await ctx.sb.rpc('lager_buchen', { p_article: res.data.id, p_delta: start, p_project: '', p_note: t.startNote });
       if (b.error) ctx.toast(t.error + b.error.message, true);
     }
     closeOverlay();
@@ -377,11 +388,11 @@ async function excelExport() {
     ])];
     const s2 = [hdr(t.xMoves), ...moves.data.map((m) => [
       { value: wall(m.ts), type: Date, format: 'dd.mm.yyyy hh:mm' }, { value: m.who }, { value: m.code }, { value: m.article },
-      { value: m.delta, type: Number }, { value: m.unit }, { value: m.stock_after, type: Number }, { value: m.note || '' },
+      { value: m.delta, type: Number }, { value: m.unit }, { value: m.stock_after, type: Number }, { value: m.project || '' }, { value: m.note || '' },
     ])];
     const blob = await writeXlsxFile([
       { data: s1, sheet: t.xBestand, columns: [{ width: 14 }, { width: 36 }, { width: 9 }, { width: 12 }, { width: 10 }, { width: 14 }, { width: 14 }] },
-      { data: s2, sheet: t.xBuch, columns: [{ width: 17 }, { width: 18 }, { width: 14 }, { width: 36 }, { width: 9 }, { width: 9 }, { width: 14 }, { width: 30 }] },
+      { data: s2, sheet: t.xBuch, columns: [{ width: 17 }, { width: 18 }, { width: 14 }, { width: 36 }, { width: 9 }, { width: 9 }, { width: 14 }, { width: 18 }, { width: 30 }] },
     ]).toBlob();
     await ctx.saveFile(new Uint8Array(await blob.arrayBuffer()), `${t.file}_${dayKey(new Date())}.xlsx`,
       'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');

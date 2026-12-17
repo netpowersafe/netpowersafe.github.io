@@ -11,6 +11,8 @@ create table if not exists public.articles (
   min_stock int not null default 0 check (min_stock >= 0),
   stock int not null default 0 check (stock >= 0),
   active boolean not null default true,
+  alarm boolean not null default false,      -- Push an Admin, wenn Bestand auf/unter min_stock fällt
+  alarm_pending boolean not null default false,
   created_at timestamptz not null default now()
 );
 
@@ -20,6 +22,7 @@ create table if not exists public.stock_moves (
   user_id uuid not null default auth.uid() references auth.users on delete set null,
   delta int not null check (delta <> 0),       -- negativ = Entnahme, positiv = Zugang
   stock_after int not null,
+  project text not null default '',            -- Projekt- oder Incident-Nummer (Pflicht bei Entnahme)
   note text not null default '',
   ts timestamptz not null default now()
 );
@@ -40,7 +43,7 @@ create policy admin_write on public.articles for all to authenticated
 create or replace function public.guard_article_stock()
 returns trigger language plpgsql set search_path = public as $$
 begin
-  if current_user = 'authenticated' and new.stock is distinct from old.stock then
+  if current_user = 'authenticated' and (new.stock is distinct from old.stock or new.alarm_pending is distinct from old.alarm_pending) then
     raise exception 'Bestand nur über Buchungen ändern';
   end if;
   return new;
@@ -52,7 +55,7 @@ create trigger guard_article_stock before update on public.articles
 create or replace function public.guard_article_insert()
 returns trigger language plpgsql set search_path = public as $$
 begin
-  if current_user = 'authenticated' then new.stock := 0; end if;
+  if current_user = 'authenticated' then new.stock := 0; new.alarm_pending := false; end if;
   new.code := trim(new.code);
   return new;
 end $$;
@@ -65,33 +68,46 @@ drop policy if exists read_own_or_admin on public.stock_moves;
 create policy read_own_or_admin on public.stock_moves for select to authenticated
   using (user_id = (select auth.uid()) or (select public.is_admin()));
 
--- Buchen: sperrt die Zeile, verhindert Bestand unter 0, schreibt Protokoll
-create or replace function public.lager_buchen(p_article uuid, p_delta int, p_note text default '')
+-- Buchen: sperrt die Zeile, verhindert Bestand unter 0, verlangt bei Entnahme Projekt/Incident,
+-- schreibt Protokoll und stösst bei Unterschreiten des Mindestbestands die Push-Nachricht an
+drop function if exists public.lager_buchen(uuid, int, text);
+create or replace function public.lager_buchen(p_article uuid, p_delta int, p_project text default '', p_note text default '')
 returns int language plpgsql security definer set search_path = public as $$
-declare cur int; nxt int;
+declare a public.articles; nxt int; proj text := left(coalesce(trim(p_project), ''), 40);
 begin
   if auth.uid() is null then raise exception 'Nicht angemeldet'; end if;
   if exists (select 1 from public.profiles where user_id = auth.uid() and disabled) then
     raise exception 'Konto deaktiviert';
   end if;
   if p_delta is null or p_delta = 0 or abs(p_delta) > 100000 then raise exception 'Ungültige Menge'; end if;
-  select stock into cur from public.articles where id = p_article and active for update;
+  if p_delta < 0 and proj = '' then raise exception 'Projekt- oder Incident-Nummer fehlt'; end if;
+  select * into a from public.articles where id = p_article and active for update;
   if not found then raise exception 'Artikel nicht gefunden'; end if;
-  nxt := cur + p_delta;
-  if nxt < 0 then raise exception 'Nicht genug am Lager (Bestand %)', cur using errcode = 'P0001'; end if;
-  update public.articles set stock = nxt where id = p_article;
-  insert into public.stock_moves (article_id, user_id, delta, stock_after, note)
-    values (p_article, auth.uid(), p_delta, nxt, left(coalesce(trim(p_note), ''), 200));
+  nxt := a.stock + p_delta;
+  if nxt < 0 then raise exception 'Nicht genug am Lager (Bestand %)', a.stock using errcode = 'P0001'; end if;
+  update public.articles set stock = nxt,
+    alarm_pending = alarm_pending or (a.alarm and a.min_stock > 0 and a.stock > a.min_stock and nxt <= a.min_stock)
+    where id = p_article;
+  insert into public.stock_moves (article_id, user_id, delta, stock_after, project, note)
+    values (p_article, auth.uid(), p_delta, nxt, proj, left(coalesce(trim(p_note), ''), 200));
+  if a.alarm and a.min_stock > 0 and a.stock > a.min_stock and nxt <= a.min_stock then
+    -- Edge Function "lager-alarm" schickt die Push-Nachricht an die Admins (asynchron, blockiert nicht)
+    perform net.http_post(
+      url := 'https://omdalyspizybxcytvhin.supabase.co/functions/v1/lager-alarm',
+      headers := '{"Content-Type": "application/json"}'::jsonb,
+      body := '{"action": "send"}'::jsonb);
+  end if;
   return nxt;
 end $$;
-revoke all on function public.lager_buchen(uuid, int, text) from public, anon;
-grant execute on function public.lager_buchen(uuid, int, text) to authenticated;
+revoke all on function public.lager_buchen(uuid, int, text, text) from public, anon;
+grant execute on function public.lager_buchen(uuid, int, text, text) to authenticated;
 
 -- Namen zum Protokoll (Admin), da profiles nur eigene Zeile zeigt
+drop function if exists public.lager_protokoll(timestamptz);
 create or replace function public.lager_protokoll(p_from timestamptz default now() - interval '365 days')
-returns table (ts timestamptz, code text, article text, unit text, delta int, stock_after int, note text, who text)
+returns table (ts timestamptz, code text, article text, unit text, delta int, stock_after int, project text, note text, who text)
 language sql stable security definer set search_path = public as $$
-  select m.ts, a.code, a.name, a.unit, m.delta, m.stock_after, m.note,
+  select m.ts, a.code, a.name, a.unit, m.delta, m.stock_after, m.project, m.note,
          coalesce(nullif(p.name, ''), p.email, '?')
   from public.stock_moves m
   join public.articles a on a.id = m.article_id
