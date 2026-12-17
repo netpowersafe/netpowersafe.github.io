@@ -2,6 +2,7 @@
 // Bestand ändert sich nur über die Datenbank-Funktion lager_buchen() (sperrt, verhindert Bestand < 0, schreibt Protokoll).
 // Fenster (Scanner, Buchen, Artikel) liegen ausserhalb von #app, damit das Neuzeichnen der App sie nicht stört.
 import { dayKey, hhmm, fmtDate } from './time.js';
+import { code128 } from './code128.js';
 
 const TXT = {
   de: {
@@ -346,25 +347,35 @@ async function labelsPdf(items) {
     for (let i = 0; i < items.length; i++) {
       const x = items[i], k = i % (cols * rows);
       if (k === 0) page = doc.addPage([mm(W), mm(H)]);
-      const cx = (k % cols) * lw, cy = H - (Math.floor(k / cols) + 1) * lh;
+      const cx = (k % cols) * lw, cy = H - (Math.floor(k / cols) + 1) * lh;   // linke untere Ecke des Etiketts
+      // Strichcode (Code 128) unten über die Breite, mit Ruhezone links/rechts
+      const bits = code128(x.code), mod = Math.min(0.45, (lw - 12) / bits.length), bw = bits.length * mod;
+      const bx = cx + (lw - bw) / 2, by = cy + 2.5, bh = 9;
+      for (let b = 0; b < bits.length;) {
+        if (bits[b] !== '1') { b++; continue; }
+        let e = b; while (bits[e] === '1') e++;
+        page.drawRectangle({ x: mm(bx + b * mod), y: mm(by), width: mm((e - b) * mod), height: mm(bh), color: rgb(0, 0, 0) });
+        b = e;
+      }
+      // QR-Code oben links
       const png = await QR.toDataURL(x.code, { errorCorrectionLevel: 'M', margin: 0, width: 300 });
       const img = await doc.embedPng(png);
-      const q = 27;
-      page.drawImage(img, { x: mm(cx + 4), y: mm(cy + (lh - q) / 2), width: mm(q), height: mm(q) });
-      // Text rechts vom QR: Name (max. 3 Zeilen), Code, Regalplatz
+      const q = 20, qy = by + bh + 2;
+      page.drawImage(img, { x: mm(cx + 4), y: mm(qy), width: mm(q), height: mm(q) });
+      // Text rechts vom QR: Name (max. 2 Zeilen), Code, Regalplatz
       const tx = cx + 4 + q + 3, tw = mm(lw - (4 + q + 3) - 3);
       const words = winAnsi(x.name).split(/\s+/), lines = [];
       let cur = '';
       for (const w of words) {
         const n = cur ? `${cur} ${w}` : w;
-        if (bold.widthOfTextAtSize(n, 9) <= tw) cur = n; else { if (cur) lines.push(cur); cur = w; }
+        if (bold.widthOfTextAtSize(n, 9.5) <= tw) cur = n; else { if (cur) lines.push(cur); cur = w; }
       }
       if (cur) lines.push(cur);
-      let y = cy + lh - 9;
-      for (const ln of lines.slice(0, 3)) { page.drawText(ln, { x: mm(tx), y: mm(y), size: 9, font: bold, maxWidth: tw }); y -= 4; }
-      y -= 1.5;
-      page.drawText(winAnsi(x.code), { x: mm(tx), y: mm(y), size: 8, font, color: rgb(0.2, 0.2, 0.2), maxWidth: tw });
-      if (x.location) page.drawText(winAnsi(`${t.place}: ${x.location}`), { x: mm(tx), y: mm(y - 4), size: 8, font, color: rgb(0.2, 0.2, 0.2), maxWidth: tw });
+      let y = qy + q - 3.2;
+      for (const ln of lines.slice(0, 2)) { page.drawText(ln, { x: mm(tx), y: mm(y), size: 9.5, font: bold, maxWidth: tw }); y -= 4.2; }
+      y -= 0.8;
+      page.drawText(winAnsi(x.code), { x: mm(tx), y: mm(y), size: 8.5, font, color: rgb(0.15, 0.15, 0.15), maxWidth: tw });
+      if (x.location) page.drawText(winAnsi(`${t.place}: ${x.location}`), { x: mm(tx), y: mm(y - 4), size: 7.5, font, color: rgb(0.3, 0.3, 0.3), maxWidth: tw });
     }
     const bytes = await doc.save();
     await ctx.saveFile(bytes, items.length === 1 ? `${t.fileLabels}_${items[0].code}.pdf` : `${t.fileLabels}_${dayKey(new Date())}.pdf`);
