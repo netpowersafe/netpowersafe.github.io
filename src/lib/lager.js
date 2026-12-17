@@ -443,13 +443,13 @@ const toBlob = (c) => new Promise((ok) => c.toBlob(ok, 'image/png'));
 const loadImg = (src) => new Promise((ok, bad) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => bad(new Error('Bild')); i.src = src; });
 // Strichcode als PNG (für Excel)
 async function barcodePng(code) {
-  const bits = code128(code), m = 4, q = 12 * m, bh = 110, th = 34;
+  const bits = code128(code), m = 4, q = 12 * m, bh = 110, th = 52;
   const c = document.createElement('canvas');
   c.width = bits.length * m + 2 * q; c.height = bh + th + 8;
   const g = c.getContext('2d');
   g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.fillStyle = '#000';
   for (let i = 0; i < bits.length; i++) if (bits[i] === '1') g.fillRect(q + i * m, 4, m, bh);
-  g.font = '28px ui-monospace, Menlo, Consolas, monospace'; g.textAlign = 'center'; g.fillText(code, c.width / 2, bh + th);
+  g.font = 'bold 44px ui-monospace, Menlo, Consolas, monospace'; g.textAlign = 'center'; g.fillText(code, c.width / 2, bh + th);
   return { blob: await toBlob(c), w: c.width, h: c.height };
 }
 async function excelExport() {
@@ -466,10 +466,12 @@ async function excelExport() {
     const RED = '#B51D2A', LINE = '#D5D8DE', DARK = '#2B2F36';
     const arts = (LS.articles || []).filter((x) => x.active).sort((a, b) => a.name.localeCompare(b.name));
     // Spalten: Foto | Artikel | Hersteller | Hersteller-Art.-Nr. | ELDAS | Lager-Code | Regalplatz | Bestand | Barcode
-    const widths = [14, 26, 15, 14, 12, 12, 9, 10, 26];
+    const widths = [14, 24, 14, 17, 12, 12, 10, 10, 26];
     const colPx = (c) => Math.round(widths[c] * 7 + 5);
     const ROWPT = 96, rowPx = Math.round(ROWPT * 96 / 72);
-    const cell = (value, o = {}) => ({ value, alignVertical: 'center', align: 'center', wrap: true, fontSize: 10, borderColor: LINE, borderStyle: 'thin', ...o });
+    const cell = (value, o = {}) => ({ value, alignVertical: 'center', align: 'center', wrap: true, fontSize: 11, textColor: '#15171B', backgroundColor: '#FFFFFF', borderColor: LINE, borderStyle: 'thin', ...o });
+    // reine Ziffern als Zahl speichern, sonst zeigt Excel gruene Warnecken
+    const num = (v) => (/^\d{1,15}$/.test(v || '') ? cell(Number(v), { type: Number, format: '0' }) : cell(v || ''));
     const images = [];
     const place = (blob, natW, natH, dispW, dispH, row, col, cellW, cellH) => {
       // write-excel-file rechnet auch die Offsets mit 96/dpi um, darum hier zurueckskalieren
@@ -481,11 +483,11 @@ async function excelExport() {
     const now = new Date();
     const head = [
       [{ value: '', height: 46 }, null, cell(t.title, { columnSpan: 4, align: 'left', fontSize: 18, fontWeight: 'bold', borderStyle: undefined, borderColor: undefined, wrap: false }), null, null, null,
-        cell(`${t.standAt(fmtDate(dayKey(now)))} ${hhmm(now)}`, { columnSpan: 3, align: 'right', color: '#6B717C', borderStyle: undefined, borderColor: undefined }), null, null],
+        cell(`${t.standAt(fmtDate(dayKey(now)))} ${hhmm(now)}`, { columnSpan: 3, align: 'right', textColor: '#6B717C', borderStyle: undefined, borderColor: undefined }), null, null],
       widths.map(() => ({ value: '', backgroundColor: RED, height: 5 })),
       [{ value: '', height: 8 }],
       [t.photo, t.name, t.maker, t.makerNo, t.eldas, t.xCode, t.place, t.xStock, t.xBar]
-        .map((v) => cell(v, { fontWeight: 'bold', color: '#FFFFFF', backgroundColor: DARK, height: 26 })),
+        .map((v) => cell(v, { fontWeight: 'bold', textColor: '#FFFFFF', backgroundColor: DARK, fontSize: 11, height: 34 })),
     ];
     try {
       const logo = await loadImg(new URL('logo-black.png', document.baseURI).href);
@@ -500,11 +502,11 @@ async function excelExport() {
       const low = x.min_stock > 0 && x.stock <= x.min_stock;
       body.push([
         cell('', { height: ROWPT }),
-        cell(x.name, { align: 'left', fontWeight: 'bold', fontSize: 12 }),
-        cell(x.maker || ''), cell(x.maker_no || ''), cell(x.eldas || ''),
-        cell(x.code, { fontWeight: 'bold', fontSize: 12, color: RED }),
+        cell(x.name, { align: 'left', fontWeight: 'bold', fontSize: 13 }),
+        cell(x.maker || ''), num(x.maker_no), num(x.eldas),
+        cell(x.code, { fontWeight: 'bold', fontSize: 13, textColor: RED }),
         cell(x.location || ''),
-        cell(`${x.stock} ${x.unit}${x.min_stock > 0 ? `\nmin. ${x.min_stock}` : ''}`, { fontWeight: 'bold', fontSize: 12, color: low ? RED : '#15171B' }),
+        cell(`${x.stock} ${x.unit}${x.min_stock > 0 ? `\nmin. ${x.min_stock}` : ''}`, { fontWeight: 'bold', fontSize: 13, textColor: low ? RED : '#15171B' }),
         cell(''),
       ]);
       const ph = photoOf(x.id);
@@ -518,10 +520,10 @@ async function excelExport() {
       const bc = await barcodePng(x.code), dw = colPx(8) - 20, dh = Math.round(dw * bc.h / bc.w);
       place(bc.blob, bc.w, bc.h, dw, dh, r, 9, colPx(8), rowPx);
     }
-    const mh = (v) => cell(v, { fontWeight: 'bold', color: '#FFFFFF', backgroundColor: DARK, height: 24 });
+    const mh = (v) => cell(v, { fontWeight: 'bold', textColor: '#FFFFFF', backgroundColor: DARK, height: 24 });
     const s2 = [t.xMoves.map(mh), ...moves.data.map((m) => [
       cell(wall(m.ts), { type: Date, format: 'dd.mm.yyyy hh:mm' }), cell(m.who), cell(m.code), cell(m.article, { align: 'left' }),
-      cell(m.delta, { type: Number, color: m.delta < 0 ? RED : '#1F9D55', fontWeight: 'bold' }), cell(m.unit), cell(m.stock_after, { type: Number }),
+      cell(m.delta, { type: Number, textColor: m.delta < 0 ? RED : '#1F9D55', fontWeight: 'bold' }), cell(m.unit), cell(m.stock_after, { type: Number }),
       cell(m.project || ''), cell(m.note || '', { align: 'left' }),
     ])];
     const blob = await writeXlsxFile([
