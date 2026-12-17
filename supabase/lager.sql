@@ -134,3 +134,17 @@ drop policy if exists admin_write on public.article_photos;
 create policy read_all on public.article_photos for select to authenticated using (true);
 create policy admin_write on public.article_photos for all to authenticated
   using ((select public.is_admin())) with check ((select public.is_admin()));
+
+-- Erweiterung 2026-12-17: Kategorie pro Artikel (Gruppierung in der Liste); Import-Buchungen als "Import" anzeigen
+alter table public.articles add column if not exists category text not null default '';
+create or replace function public.lager_protokoll(p_from timestamptz default now() - interval '365 days')
+returns table (ts timestamptz, code text, article text, unit text, delta int, stock_after int, project text, note text, who text)
+language sql stable security definer set search_path = public as $$
+  select m.ts, a.code, a.name, a.unit, m.delta, m.stock_after, m.project, m.note,
+         case when m.user_id is null then 'Import' else coalesce(nullif(p.name, ''), p.email, '?') end
+  from public.stock_moves m
+  join public.articles a on a.id = m.article_id
+  left join public.profiles p on p.user_id = m.user_id
+  where public.is_admin() and m.ts >= p_from
+  order by m.ts desc
+$$;

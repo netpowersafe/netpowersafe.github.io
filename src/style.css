@@ -936,3 +936,17 @@ body { min-height: 100vh; }
   .bandhead .greet.lg-greet h2 { font-size: 34px; }
   .bandhead .greet.lg-greet p { font-size: 18px; margin-top: 6px; }
 }
+/* Lager: Umschalter Bestand/Buchungen, Kategorien einklappbar */
+.lg-seg { margin-bottom: 12px; max-width: 360px; margin-left: auto; margin-right: auto; }
+.lg-cat { margin-bottom: 10px; }
+.lg-cath { display: flex; align-items: center; gap: 10px; width: 100%; padding: 14px 16px; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; text-align: left; }
+.lg-cath b { flex: 1; font-size: 16px; }
+.lg-cath small { color: var(--muted); font-variant-numeric: tabular-nums; font-size: 14px; }
+.lg-chev { display: inline-flex; color: var(--muted); transition: transform .25s var(--ease); }
+.lg-cat.open .lg-chev { transform: rotate(90deg); }
+.lg-cat.open .lg-cath { border-bottom: 1px solid var(--line); }
+.lg-low { display: inline-flex; align-items: center; gap: 3px; color: var(--neg); font-size: 13px; font-weight: 700; }
+.lg-low svg { width: 16px; height: 16px; }
+.lg-more { display: flex; justify-content: center; margin: 4px 0 12px; }
+.lg-toggle { justify-content: flex-end; margin: -4px 2px 6px; }
+.lg-toggle .link { font-size: 13.5px; }

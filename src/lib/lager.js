@@ -9,7 +9,7 @@ const TXT = {
     tab: 'Lager', count: (n) => (n === 1 ? '1 Artikel' : `${n} Artikel`), scan: 'Scannen', codePh: 'Code eintippen oder Scanner', search: 'Artikel suchen',
     stock: 'Bestand', low: 'unter Minimum', lowN: (n) => (n === 1 ? '1 Artikel unter Mindestbestand' : `${n} Artikel unter Mindestbestand`), empty: 'Noch keine Artikel. Als Admin oben "Neuer Artikel" wählen.',
     emptyEmp: 'Noch keine Artikel im Lager.', noHit: 'Kein Artikel gefunden.',
-    mine: 'Meine letzten Buchungen', all: 'Letzte Buchungen (alle)',
+    mine: 'Meine letzten Buchungen', all: 'Letzte Buchungen (alle)', vStock: 'Bestand', vMoves: 'Buchungen', more: 'Mehr anzeigen', noMoves: 'Noch keine Buchungen.', searchMoves: 'Buchungen suchen', cat: 'Kategorie', catPh: 'z. B. Klemmen & Zubehör', noCat: 'Ohne Kategorie', allOpen: 'Alle aufklappen', allClose: 'Alle zuklappen',
     newArt: 'Neuer Artikel', labels: 'Etiketten (PDF)', excel: 'Excel-Export', inactive: 'inaktiv',
     unknown: (c) => `Unbekannter Code: ${c}`, camHint: 'Strichcode quer ins Feld halten',
     camErr: 'Kamera nicht verfügbar. Bitte Kamerazugriff erlauben oder den Code eintippen.',
@@ -31,7 +31,7 @@ const TXT = {
     tab: 'Stock', count: (n) => (n === 1 ? '1 article' : `${n} articles`), scan: 'Scanner', codePh: 'Saisir le code ou scanner', search: 'Chercher un article',
     stock: 'Stock', low: 'sous le minimum', lowN: (n) => (n === 1 ? '1 article sous le stock minimum' : `${n} articles sous le stock minimum`), empty: 'Aucun article. En tant qu\'admin, choisir "Nouvel article".',
     emptyEmp: 'Aucun article en stock.', noHit: 'Aucun article trouvé.',
-    mine: 'Mes derniers mouvements', all: 'Derniers mouvements (tous)',
+    mine: 'Mes derniers mouvements', all: 'Derniers mouvements (tous)', vStock: 'Stock', vMoves: 'Mouvements', more: 'Afficher plus', noMoves: 'Aucun mouvement.', searchMoves: 'Chercher un mouvement', cat: 'Catégorie', catPh: 'p. ex. Bornes & accessoires', noCat: 'Sans catégorie', allOpen: 'Tout ouvrir', allClose: 'Tout fermer',
     newArt: 'Nouvel article', labels: 'Étiquettes (PDF)', excel: 'Export Excel', inactive: 'inactif',
     unknown: (c) => `Code inconnu : ${c}`, camHint: 'Tenir le code-barres à l\'horizontale dans le cadre',
     camErr: 'Caméra non disponible. Autoriser l\'accès ou saisir le code.',
@@ -52,7 +52,7 @@ const TXT = {
 };
 
 let ctx = null;         // { sb, S, esc, ICON, toast, render, saveFile, lang }
-const LS = { articles: null, mine: [], all: [], q: '', loaded: false, photos: {} };
+const LS = { articles: null, mine: [], all: [], q: '', mq: '', loaded: false, photos: {}, view: 'stock', open: {}, shown: 30 };
 const L = () => TXT[ctx.lang()] || TXT.de;
 const isAdmin = () => !!ctx.S.profile?.is_admin;
 const esc = (s) => ctx.esc(s);
@@ -64,20 +64,20 @@ export function initLager(c) {
   document.addEventListener('keydown', hidKey, true);
 }
 
-export function resetLager() { Object.assign(LS, { articles: null, mine: [], all: [], q: '', loaded: false, photos: {} }); closeOverlay(); }
+export function resetLager() { Object.assign(LS, { articles: null, mine: [], all: [], q: '', mq: '', loaded: false, photos: {}, view: 'stock', open: {}, shown: 30 }); closeOverlay(); }
 
 // ---------------- Daten ----------------
 export async function loadLager() {
   const { sb, S } = ctx;
   const [a, m] = await Promise.all([
     sb.from('articles').select('*').order('name'),
-    sb.from('stock_moves').select('delta,stock_after,project,note,ts,articles(name,unit)').eq('user_id', S.user.id).order('ts', { ascending: false }).limit(10),
+    sb.from('stock_moves').select('delta,stock_after,project,note,ts,articles(name,unit)').eq('user_id', S.user.id).order('ts', { ascending: false }).limit(200),
   ]);
   if (a.error) throw a.error;
   LS.articles = a.data;
   LS.mine = m.data || [];
   if (isAdmin()) {
-    const r = await sb.rpc('lager_protokoll').limit(15);
+    const r = await sb.rpc('lager_protokoll').limit(500);
     LS.all = r.data || [];
   }
   LS.loaded = true;
@@ -115,8 +115,43 @@ export function viewLager() {
   const move = (m, who) => `<li><div><b>${esc(m.articles?.name || m.article || '')}</b><small>${when(m.ts)}${who ? ` · ${esc(who)}` : ''}${m.project ? ` · ${esc(m.project)}` : ''}${m.note ? ` · ${esc(m.note)}` : ''}</small></div>
     <div class="r"><b class="${m.delta < 0 ? 'neg' : 'pos'}">${qtyTxt(m.delta)}</b><small>${t.stock} ${m.stock_after}</small></div></li>`;
   const nAct = (LS.articles || []).filter((x) => x.active).length;
-  return `
-  <div class="bandhead"><div class="greet lg-greet"><h2>${t.tab}</h2><p>${t.count(nAct)}</p></div></div>
+  const vt = (v, l) => `<button type="button" class="${LS.view === v ? 'on' : ''}" data-act="lgview" data-v="${v}">${l}</button>`;
+  const head = `<div class="bandhead"><div class="greet lg-greet"><h2>${t.tab}</h2><p>${t.count(nAct)}</p></div>
+    <div class="seg lg-seg" data-seg="lager"><span class="ind"></span>${vt('stock', t.vStock)}${vt('moves', t.vMoves)}</div></div>`;
+  if (LS.view === 'moves') {
+    const src = adm ? LS.all : LS.mine;
+    const mq = LS.mq.trim().toLowerCase();
+    const hits = src.filter((m) => !mq || `${m.articles?.name || m.article || ''} ${m.code || ''} ${m.who || ''} ${m.project || ''} ${m.note || ''}`.toLowerCase().includes(mq));
+    return `${head}
+    <input class="lg-search" type="search" data-lgsearch="m" value="${esc(LS.mq)}" placeholder="${t.searchMoves}" />
+    ${hits.length ? `<section class="card pad0"><ul class="list lg-list">${hits.slice(0, LS.shown).map((m) => move(m, adm ? m.who : '')).join('')}</ul></section>
+      ${hits.length > LS.shown ? `<div class="lg-more"><button class="link exp-pick" data-act="lgmore">${t.more} (${hits.length - LS.shown})</button></div>` : ''}`
+      : `<p class="hint center-t">${src.length ? t.noHit : t.noMoves}</p>`}`;
+  }
+  const row = (x) => {
+    const low = x.active && x.min_stock > 0 && x.stock <= x.min_stock;
+    return `<li data-act="lgopen" data-id="${x.id}" class="${x.active ? '' : 'off'}">
+      <span class="lg-th">${photoOf(x.id) ? `<img src="${photoOf(x.id)}" alt="" loading="lazy" />` : ICON.image}</span>
+      <div><b>${esc(x.name)}</b><small>${esc(x.code)}${x.location ? ` · ${esc(x.location)}` : ''}${x.active ? '' : ` · ${t.inactive}`}</small></div>
+      <div class="r"><b class="${low ? 'neg' : ''}">${x.stock}</b><small>${esc(x.unit)}${x.min_stock > 0 ? ` · min. ${x.min_stock}` : ''}${adm && x.alarm && x.min_stock > 0 ? ' · Push' : ''}</small></div></li>`;
+  };
+  // Nach Kategorie gruppieren; beim Suchen alles offen
+  const groups = new Map();
+  for (const x of list) { const c = x.category || t.noCat; if (!groups.has(c)) groups.set(c, []); groups.get(c).push(x); }
+  const cats = [...groups.keys()].sort((p, r) => (p === t.noCat) - (r === t.noCat) || p.localeCompare(r, 'de'));
+  const grouped = cats.length > 1;
+  const anyOpen = cats.some((c) => LS.open[c]);
+  const body = !list.length ? `<p class="hint center-t">${(LS.articles || []).length ? t.noHit : adm ? t.empty : t.emptyEmp}</p>`
+    : !grouped ? `<section class="card pad0"><ul class="list lg-list">${list.map(row).join('')}</ul></section>`
+    : `${q ? '' : `<div class="lg-more lg-toggle"><button class="link" data-act="lgall">${anyOpen ? t.allClose : t.allOpen}</button></div>`}
+      ${cats.map((c) => {
+        const xs = groups.get(c), open = !!q || !!LS.open[c];
+        const lowC = xs.filter((x) => x.active && x.min_stock > 0 && x.stock <= x.min_stock).length;
+        return `<section class="card pad0 lg-cat${open ? ' open' : ''}">
+          <button type="button" class="lg-cath" data-act="lgcat" data-c="${esc(c)}"><span class="lg-chev"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 6 6 6-6 6"/></svg></span><b>${esc(c)}</b>
+            ${lowC ? `<span class="lg-low">${ICON.warn}${lowC}</span>` : ''}<small>${xs.length}</small></button>
+          ${open ? `<ul class="list lg-list">${xs.map(row).join('')}</ul>` : ''}</section>`; }).join('')}`;
+  return `${head}
   <section class="card lg-top">
     <button class="big go cam lg-scanbtn" data-act="lgscan">${ICON.camera}<span>${t.scan}</span></button>
     <form class="lg-code" data-lgform="code"><input name="code" autocomplete="off" autocapitalize="characters" enterkeyhint="go" placeholder="${t.codePh}" /></form>
@@ -127,15 +162,7 @@ export function viewLager() {
     <button class="link exp-pick" data-act="lgexcel">${ICON.download}<span>${t.excel}</span></button></div>` : ''}
   ${(LS.articles || []).length > 6 ? `<input class="lg-search" type="search" data-lgsearch value="${esc(LS.q)}" placeholder="${t.search}" />` : ''}
   ${lowN ? `<div class="warn">${ICON.warn}<span>${t.lowN(lowN)}</span></div>` : ''}
-  ${list.length ? `<section class="card pad0"><ul class="list lg-list">${list.map((x) => {
-    const low = x.active && x.min_stock > 0 && x.stock <= x.min_stock;
-    return `<li data-act="lgopen" data-id="${x.id}" class="${x.active ? '' : 'off'}">
-      <span class="lg-th">${photoOf(x.id) ? `<img src="${photoOf(x.id)}" alt="" />` : ICON.image}</span>
-      <div><b>${esc(x.name)}</b><small>${esc(x.code)}${x.location ? ` · ${esc(x.location)}` : ''}${x.active ? '' : ` · ${t.inactive}`}</small></div>
-      <div class="r"><b class="${low ? 'neg' : ''}">${x.stock}</b><small>${esc(x.unit)}${x.min_stock > 0 ? ` · min. ${x.min_stock}` : ''}${adm && x.alarm && x.min_stock > 0 ? ' · Push' : ''}</small></div></li>`; }).join('')}</ul></section>`
-    : `<p class="hint center-t">${(LS.articles || []).length ? t.noHit : adm ? t.empty : t.emptyEmp}</p>`}
-  ${adm && LS.all.length ? `<h3 class="exp-h">${t.all}</h3><section class="card pad0"><ul class="list lg-list">${LS.all.map((m) => move(m, m.who)).join('')}</ul></section>`
-    : LS.mine.length ? `<h3 class="exp-h">${t.mine}</h3><section class="card pad0"><ul class="list lg-list">${LS.mine.map((m) => move(m)).join('')}</ul></section>` : ''}`;
+  ${body}`;
 }
 
 // Klicks aus dem Reiter (main.js reicht data-act="lg…" weiter)
@@ -145,15 +172,24 @@ export function lagerAct(a, el) {
   else if (a === 'lgnew') openArticle({ code: '' });
   else if (a === 'lglabels') labelsPdf((LS.articles || []).filter((x) => x.active));
   else if (a === 'lgexcel') excelExport();
+  else if (a === 'lgview') { LS.view = el.dataset.v; LS.shown = 30; ctx.render(); }
+  else if (a === 'lgmore') { LS.shown += 50; ctx.render(); }
+  else if (a === 'lgcat') { const c = el.dataset.c; LS.open[c] = !LS.open[c]; ctx.render(); }
+  else if (a === 'lgall') {
+    const cats = [...new Set((LS.articles || []).map((x) => x.category || L().noCat))];
+    const open = !cats.some((c) => LS.open[c]);
+    LS.open = Object.fromEntries(cats.map((c) => [c, open])); ctx.render();
+  }
   else return false;
   return true;
 }
 export function lagerInput(t) {
   if (t.dataset.lgsearch === undefined) return false;
-  LS.q = t.value;
+  const m = t.dataset.lgsearch === 'm';
+  if (m) { LS.mq = t.value; LS.shown = 30; } else LS.q = t.value;
   const pos = t.selectionStart;
   ctx.render();
-  const n = document.querySelector('[data-lgsearch]');
+  const n = document.querySelector(m ? '[data-lgsearch="m"]' : '[data-lgsearch]:not([data-lgsearch="m"])');
   if (n) { n.focus(); try { n.setSelectionRange(pos, pos); } catch { /* egal */ } }
   return true;
 }
@@ -316,6 +352,8 @@ function openArticle(x) {
   const t = L(), neu = !x.id;
   const el = overlay('art', `<form class="sheet lg-art exp-sheet" data-stop="1">${head(neu ? t.newArt : t.edit)}
     <label class="fld"><span>${t.name}</span><input name="name" required maxlength="120" value="${esc(x.name || '')}" /></label>
+    <label class="fld"><span>${t.cat}</span><input name="category" maxlength="60" list="lg-cats" value="${esc(x.category || '')}" placeholder="${t.catPh}" /></label>
+    <datalist id="lg-cats">${[...new Set((LS.articles || []).map((r) => r.category).filter(Boolean))].sort().map((c) => `<option value="${esc(c)}"></option>`).join('')}</datalist>
     <div class="lg-ph">${photoOf(x.id) ? `<img src="${photoOf(x.id)}" alt="" />` : `<span>${ctx.ICON.camera}</span>`}
       <div><label class="link exp-pick">${ctx.ICON.camera}<span>${t.photoAdd}</span><input type="file" accept="image/*" name="photo" hidden /></label>
       ${photoOf(x.id) ? `<button type="button" class="link danger" data-lgphdel>${t.photoDel}</button>` : ''}</div></div>
@@ -361,6 +399,7 @@ function openArticle(x) {
       name, code: f.code.value.trim() || nextCode(), unit: f.unit.value.trim() || 'Stk',
       location: f.location.value.trim(), min_stock: Math.max(0, parseInt(f.min.value, 10) || 0),
       alarm: f.alarm.checked, maker: f.maker.value.trim(), maker_no: f.maker_no.value.trim(), eldas: f.eldas.value.trim(),
+      category: f.category.value.trim(),
     };
     if (!neu) row.active = f.active.checked;
     f.querySelector('[type=submit]').disabled = true;
