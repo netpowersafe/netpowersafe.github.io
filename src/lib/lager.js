@@ -9,7 +9,7 @@ const TXT = {
     tab: 'Lager', count: (n) => (n === 1 ? '1 Artikel' : `${n} Artikel`), scan: 'Scannen', codePh: 'Code eintippen oder Scanner', search: 'Artikel suchen',
     stock: 'Bestand', low: 'unter Minimum', lowN: (n) => (n === 1 ? '1 Artikel unter Mindestbestand' : `${n} Artikel unter Mindestbestand`), empty: 'Noch keine Artikel. Als Admin oben "Neuer Artikel" wählen.',
     emptyEmp: 'Noch keine Artikel im Lager.', noHit: 'Kein Artikel gefunden.',
-    mine: 'Meine letzten Buchungen', all: 'Letzte Buchungen (alle)', vStock: 'Bestand', vMoves: 'Buchungen', more: 'Mehr anzeigen', noMoves: 'Noch keine Buchungen.', searchMoves: 'Buchungen suchen', cat: 'Kategorie', catPh: 'z. B. Klemmen & Zubehör', noCat: 'Ohne Kategorie', descPh: 'z. B. Verteilerblock blau 6 mm²', allOpen: 'Alle aufklappen', allClose: 'Alle zuklappen',
+    mine: 'Meine letzten Buchungen', all: 'Letzte Buchungen (alle)', vStock: 'Bestand', vMoves: 'Buchungen', more: 'Mehr anzeigen', noMoves: 'Noch keine Buchungen.', searchMoves: 'Buchungen suchen', cat: 'Kategorie', catPh: 'z. B. Klemmen & Zubehör', noCat: 'Ohne Kategorie', noMaker: 'Ohne Hersteller', descPh: 'z. B. Verteilerblock blau 6 mm²', allOpen: 'Alle aufklappen', allClose: 'Alle zuklappen',
     newArt: 'Neuer Artikel', labels: 'Etiketten (PDF)', excel: 'Excel-Export', inactive: 'inaktiv',
     unknown: (c) => `Unbekannter Code: ${c}`, camHint: 'Strichcode quer ins Feld halten',
     camErr: 'Kamera nicht verfügbar. Bitte Kamerazugriff erlauben oder den Code eintippen.',
@@ -31,7 +31,7 @@ const TXT = {
     tab: 'Stock', count: (n) => (n === 1 ? '1 article' : `${n} articles`), scan: 'Scanner', codePh: 'Saisir le code ou scanner', search: 'Chercher un article',
     stock: 'Stock', low: 'sous le minimum', lowN: (n) => (n === 1 ? '1 article sous le stock minimum' : `${n} articles sous le stock minimum`), empty: 'Aucun article. En tant qu\'admin, choisir "Nouvel article".',
     emptyEmp: 'Aucun article en stock.', noHit: 'Aucun article trouvé.',
-    mine: 'Mes derniers mouvements', all: 'Derniers mouvements (tous)', vStock: 'Stock', vMoves: 'Mouvements', more: 'Afficher plus', noMoves: 'Aucun mouvement.', searchMoves: 'Chercher un mouvement', cat: 'Catégorie', catPh: 'p. ex. Bornes & accessoires', noCat: 'Sans catégorie', descPh: 'p. ex. bloc de distribution bleu 6 mm²', allOpen: 'Tout ouvrir', allClose: 'Tout fermer',
+    mine: 'Mes derniers mouvements', all: 'Derniers mouvements (tous)', vStock: 'Stock', vMoves: 'Mouvements', more: 'Afficher plus', noMoves: 'Aucun mouvement.', searchMoves: 'Chercher un mouvement', cat: 'Catégorie', catPh: 'p. ex. Bornes & accessoires', noCat: 'Sans catégorie', noMaker: 'Sans fabricant', descPh: 'p. ex. bloc de distribution bleu 6 mm²', allOpen: 'Tout ouvrir', allClose: 'Tout fermer',
     newArt: 'Nouvel article', labels: 'Étiquettes (PDF)', excel: 'Export Excel', inactive: 'inactif',
     unknown: (c) => `Code inconnu : ${c}`, camHint: 'Tenir le code-barres à l\'horizontale dans le cadre',
     camErr: 'Caméra non disponible. Autoriser l\'accès ou saisir le code.',
@@ -508,7 +508,10 @@ async function excelExport() {
     ]);
     if (moves.error) throw moves.error;
     const RED = '#B51D2A', LINE = '#D5D8DE', DARK = '#2B2F36';
-    const arts = (LS.articles || []).filter((x) => x.active).sort(byCode);
+    // nach Hersteller gruppiert (A–Z, ohne Hersteller zuletzt), darin nach Lager-Code
+    const mk = (x) => (x.maker || '').trim();
+    const arts = (LS.articles || []).filter((x) => x.active)
+      .sort((a, b) => (!mk(a)) - (!mk(b)) || mk(a).localeCompare(mk(b), 'de') || byCode(a, b));
     // Spalten: Foto | Artikel | Hersteller | Hersteller-Art.-Nr. | ELDAS | Lager-Code | Regalplatz | Bestand | Barcode
     const widths = [14, 24, 14, 17, 12, 12, 10, 10, 26];
     const colPx = (c) => Math.round(widths[c] * 7 + 5);
@@ -541,8 +544,14 @@ async function excelExport() {
       place(await toBlob(c), c.width, c.height, lw, lh, 1, 1, lw, Math.round(46 * 96 / 72));
     } catch { /* ohne Logo */ }
     const body = [];
+    let lastMk = null;
     for (let k = 0; k < arts.length; k++) {
-      const x = arts[k], r = head.length + 1 + k;
+      const x = arts[k];
+      if (mk(x) !== lastMk) {   // Zwischenzeile mit dem Herstellernamen
+        lastMk = mk(x);
+        body.push([cell(lastMk || t.noMaker, { columnSpan: 9, align: 'left', fontWeight: 'bold', fontSize: 13, textColor: RED, backgroundColor: '#F4F5F7', height: 26 }), ...Array(8).fill(null)]);
+      }
+      const r = head.length + body.length + 1;
       const low = x.min_stock > 0 && x.stock <= x.min_stock;
       body.push([
         cell('', { height: ROWPT }),
