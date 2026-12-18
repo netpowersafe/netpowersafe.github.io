@@ -95,6 +95,8 @@ async function loadPhotos() {
   for (const r of full.data || []) LS.photos[r.article_id] = { src: r.data, at: r.updated_at };
   ctx.render();
 }
+// Sortierung nach Lager-Code (NPS-0001, NPS-0002 …), Zahlen richtig der Reihe nach
+const byCode = (a, b) => a.code.localeCompare(b.code, 'de', { numeric: true });
 const photoOf = (id) => LS.photos[id]?.src || '';
 
 const recentProjects = () => [...new Set(LS.mine.map((m) => m.project).filter(Boolean))].slice(0, 6);
@@ -170,7 +172,7 @@ export function lagerAct(a, el) {
   if (a === 'lgscan') openScanner();
   else if (a === 'lgopen') { const x = LS.articles.find((r) => r.id === el.dataset.id); if (x) openBook(x); }
   else if (a === 'lgnew') openArticle({ code: '' });
-  else if (a === 'lglabels') labelsPdf((LS.articles || []).filter((x) => x.active));
+  else if (a === 'lglabels') labelsPdf((LS.articles || []).filter((x) => x.active).sort(byCode));
   else if (a === 'lgexcel') excelExport();
   else if (a === 'lgview') { LS.view = el.dataset.v; LS.shown = 30; ctx.render(); }
   else if (a === 'lgmore') { LS.shown += 50; ctx.render(); }
@@ -506,7 +508,7 @@ async function excelExport() {
     ]);
     if (moves.error) throw moves.error;
     const RED = '#B51D2A', LINE = '#D5D8DE', DARK = '#2B2F36';
-    const arts = (LS.articles || []).filter((x) => x.active).sort((a, b) => a.name.localeCompare(b.name));
+    const arts = (LS.articles || []).filter((x) => x.active).sort(byCode);
     // Spalten: Foto | Artikel | Hersteller | Hersteller-Art.-Nr. | ELDAS | Lager-Code | Regalplatz | Bestand | Barcode
     const widths = [14, 24, 14, 17, 12, 12, 10, 10, 26];
     const colPx = (c) => Math.round(widths[c] * 7 + 5);
