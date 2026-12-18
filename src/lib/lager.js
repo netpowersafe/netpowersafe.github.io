@@ -10,7 +10,7 @@ const TXT = {
     stock: 'Bestand', low: 'unter Minimum', lowN: (n) => (n === 1 ? '1 Artikel unter Mindestbestand' : `${n} Artikel unter Mindestbestand`), empty: 'Noch keine Artikel. Als Admin oben "Neuer Artikel" wählen.',
     emptyEmp: 'Noch keine Artikel im Lager.', noHit: 'Kein Artikel gefunden.',
     mine: 'Meine letzten Buchungen', all: 'Letzte Buchungen (alle)', vStock: 'Bestand', vMoves: 'Buchungen', more: 'Mehr anzeigen', noMoves: 'Noch keine Buchungen.', searchMoves: 'Buchungen suchen', cat: 'Kategorie', catPh: 'z. B. Klemmen & Zubehör', noCat: 'Ohne Kategorie', noMaker: 'Ohne Hersteller', descPh: 'z. B. Verteilerblock blau 6 mm²', allOpen: 'Alle aufklappen', allClose: 'Alle zuklappen',
-    vPlaces: 'Plätze', placeEmpty: 'leer', pickPlace: 'Platz antippen, um zu sehen, was dort liegt.', placeHead: (p) => `Platz ${p}`, placeLabels: 'Platz-Etiketten (PDF)', sheet: 'Palettenschein (PDF)', sheetCols: ['Lager-Code', 'Artikel', 'Hersteller', 'Bestand'], fileSheet: 'Palettenschein', rack: 'Palettenregal', filePlaces: 'Platz-Etiketten',
+    vPlaces: 'Plätze', placeEmpty: 'leer', pickPlace: 'Platz antippen, um zu sehen, was dort liegt.', placeHead: (p) => `Platz ${p}`, placeLabels: 'Platz-Etiketten (PDF)', sheet: 'Palettenschein (PDF)', plan: 'Regalplan (PDF)', planHere: 'Diese Palette', planLegend: 'A = Boden · B = 1. Traverse · C = 2. Traverse · Nummer von links nach rechts', filePlan: 'Regalplan', sheetCols: ['Lager-Code', 'Artikel', 'Hersteller', 'Bestand'], fileSheet: 'Palettenschein', rack: 'Palettenregal', filePlaces: 'Platz-Etiketten',
     newArt: 'Neuer Artikel', labels: 'Etiketten (PDF)', excel: 'Excel-Export', inactive: 'inaktiv',
     unknown: (c) => `Unbekannter Code: ${c}`, camHint: 'Strichcode quer ins Feld halten',
     camErr: 'Kamera nicht verfügbar. Bitte Kamerazugriff erlauben oder den Code eintippen.',
@@ -33,7 +33,7 @@ const TXT = {
     stock: 'Stock', low: 'sous le minimum', lowN: (n) => (n === 1 ? '1 article sous le stock minimum' : `${n} articles sous le stock minimum`), empty: 'Aucun article. En tant qu\'admin, choisir "Nouvel article".',
     emptyEmp: 'Aucun article en stock.', noHit: 'Aucun article trouvé.',
     mine: 'Mes derniers mouvements', all: 'Derniers mouvements (tous)', vStock: 'Stock', vMoves: 'Mouvements', more: 'Afficher plus', noMoves: 'Aucun mouvement.', searchMoves: 'Chercher un mouvement', cat: 'Catégorie', catPh: 'p. ex. Bornes & accessoires', noCat: 'Sans catégorie', noMaker: 'Sans fabricant', descPh: 'p. ex. bloc de distribution bleu 6 mm²', allOpen: 'Tout ouvrir', allClose: 'Tout fermer',
-    vPlaces: 'Emplacements', placeEmpty: 'vide', pickPlace: 'Toucher un emplacement pour voir son contenu.', placeHead: (p) => `Emplacement ${p}`, placeLabels: 'Étiquettes emplacements (PDF)', sheet: 'Fiche palette (PDF)', sheetCols: ['Code stock', 'Article', 'Fabricant', 'Stock'], fileSheet: 'Fiche_palette', rack: 'Rayonnage à palettes', filePlaces: 'Etiquettes_emplacements',
+    vPlaces: 'Emplacements', placeEmpty: 'vide', pickPlace: 'Toucher un emplacement pour voir son contenu.', placeHead: (p) => `Emplacement ${p}`, placeLabels: 'Étiquettes emplacements (PDF)', sheet: 'Fiche palette (PDF)', plan: 'Plan du rayonnage (PDF)', planHere: 'Cette palette', planLegend: 'A = sol · B = 1re lisse · C = 2e lisse · numéro de gauche à droite', filePlan: 'Plan_rayonnage', sheetCols: ['Code stock', 'Article', 'Fabricant', 'Stock'], fileSheet: 'Fiche_palette', rack: 'Rayonnage à palettes', filePlaces: 'Etiquettes_emplacements',
     newArt: 'Nouvel article', labels: 'Étiquettes (PDF)', excel: 'Export Excel', inactive: 'inactif',
     unknown: (c) => `Code inconnu : ${c}`, camHint: 'Tenir le code-barres à l\'horizontale dans le cadre',
     camErr: 'Caméra non disponible. Autoriser l\'accès ou saisir le code.',
@@ -142,6 +142,7 @@ export function viewLager() {
     return `${head}
     <section class="card lg-rack"><p class="lg-rackt">${t.rack}</p>${rows}</section>
     ${adm ? `<div class="exp-alt lg-adm"><button class="link exp-pick" data-act="lgplabels">${ICON.image}<span>${t.placeLabels}</span></button></div>` : ''}
+    <div class="exp-alt lg-adm"><button class="link exp-pick" data-act="lgplan">${ICON.download}<span>${t.plan}${LS.place ? ` · ${LS.place}` : ''}</span></button></div>
     ${!sel ? `<p class="hint center-t">${t.pickPlace}</p>`
       : `<h3 class="lg-plh">${t.placeHead(LS.place)}</h3>${sel.length ? `<div class="exp-alt lg-adm"><button class="link exp-pick" data-act="lgsheet">${ICON.download}<span>${t.sheet}</span></button></div>` : ''}${sel.length ? `<section class="card pad0"><ul class="list lg-list">${sel.map(row).join('')}</ul></section>` : `<p class="hint center-t">${t.placeEmpty}</p>`}`}`;
   }
@@ -196,6 +197,7 @@ export function lagerAct(a, el) {
   else if (a === 'lgmore') { LS.shown += 50; ctx.render(); }
   else if (a === 'lgplace') { const p = el.dataset.p; LS.place = LS.place === p ? null : p; ctx.render(); }
   else if (a === 'lgplabels') placeLabelsPdf();
+  else if (a === 'lgplan') planPdf(LS.place);
   else if (a === 'lgsheet' && LS.place) sheetPdf(LS.place, (LS.articles || []).filter((x) => x.active && asPlace(x.location) === LS.place).sort(byCode));
   else if (a === 'lgcat') { const c = el.dataset.c; LS.open[c] = !LS.open[c]; ctx.render(); }
   else if (a === 'lgall') {
@@ -583,6 +585,43 @@ async function sheetPdf(place, items) {
       page.drawLine({ start: { x: mm(M), y: mm(y + 3.4) }, end: { x: mm(W - M), y: mm(y + 3.4) }, thickness: 0.4, color: rgb(0.85, 0.85, 0.85) });
     }
     await ctx.saveFile(await doc.save(), `${t.fileSheet}_${place}_${dayKey(new Date())}.pdf`);
+  } catch (e) { ctx.toast(t.error + (e.message || e), true); }
+}
+
+// Regalplan zum Aufkleben (A4 quer): 3 Ebenen × 6 Plätze, gewählter Platz rot hervorgehoben
+async function planPdf(here) {
+  const t = L();
+  try {
+    const { PDFDocument, StandardFonts, rgb } = await import('pdf-lib');
+    const doc = await PDFDocument.create();
+    const font = await doc.embedFont(StandardFonts.Helvetica), bold = await doc.embedFont(StandardFonts.HelveticaBold);
+    const mm = (v) => (v * 72) / 25.4, RED = rgb(0.784, 0.063, 0.18), BLUE = rgb(0.12, 0.23, 0.45), ORANGE = rgb(0.91, 0.45, 0.23);
+    const W = 297, H = 210, page = doc.addPage([mm(W), mm(H)]);
+    const ctr = (txt, f, size, x, y, color = rgb(0, 0, 0)) => { const s = winAnsi(txt); page.drawText(s, { x: mm(x) - f.widthOfTextAtSize(s, size) / 2, y: mm(y), size, font: f, color }); };
+    page.drawRectangle({ x: 0, y: mm(H - 10), width: mm(W), height: mm(10), color: RED });
+    ctr(t.rack, bold, 26, W / 2, H - 26);
+    const L0 = 22, R0 = W - 22, post = 5, gap = 3, cellH = 38, base = 30;
+    const cw = (R0 - L0 - 3 * post - 2 * RACK.per * gap) / RACK.per;
+    const levels = RACK.levels.length;
+    // Pfosten links, Mitte, rechts
+    const topY = base + levels * (cellH + 6) + 4;
+    const posts = [L0, L0 + post + RACK.bay * (cw + 2 * gap), R0 - post];
+    for (const px of posts) page.drawRectangle({ x: mm(px), y: mm(base - 4), width: mm(post), height: mm(topY - base + 4), color: BLUE });
+    RACK.levels.forEach((lv, li) => {
+      const y0 = base + li * (cellH + 6);
+      // Traverse (Boden grau)
+      page.drawRectangle({ x: mm(L0), y: mm(y0 - 4), width: mm(R0 - L0), height: mm(li ? 3 : 1.5), color: li ? ORANGE : rgb(0.6, 0.6, 0.6) });
+      for (let i = 0; i < RACK.per; i++) {
+        const p = `${lv}${i + 1}`, on = p === here;
+        const x = L0 + post + gap + i * (cw + 2 * gap) + (i >= RACK.bay ? post : 0);
+        page.drawRectangle({ x: mm(x), y: mm(y0), width: mm(cw), height: mm(cellH - 2), color: on ? RED : rgb(1, 1, 1), borderColor: on ? RED : rgb(0.55, 0.55, 0.55), borderWidth: 1.2 });
+        ctr(p, bold, 34, x + cw / 2, y0 + (on ? 15 : 13), on ? rgb(1, 1, 1) : rgb(0, 0, 0));
+        if (on) ctr(t.planHere, bold, 10, x + cw / 2, y0 + 5, rgb(1, 1, 1));
+      }
+    });
+    page.drawRectangle({ x: mm(L0), y: mm(topY), width: mm(R0 - L0), height: mm(3), color: ORANGE });
+    ctr(t.planLegend, font, 12, W / 2, 12, rgb(0.3, 0.3, 0.3));
+    await ctx.saveFile(await doc.save(), `${t.filePlan}${here ? `_${here}` : ''}.pdf`);
   } catch (e) { ctx.toast(t.error + (e.message || e), true); }
 }
 
