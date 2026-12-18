@@ -953,3 +953,17 @@ body { min-height: 100vh; }
 /* Umschalter im roten Band: aktiver Reiter immer weiss mit roter Schrift (auch im dunklen Design), wie im Archiv */
 html[data-ui="nps"] .bandhead .seg.lg-seg .ind, html[data-ui="nps"][data-theme] .bandhead .seg.lg-seg .ind { background: #fff; }
 html[data-ui="nps"] .bandhead .seg.lg-seg { margin-bottom: 0; }
+
+/* Lager: Palettenregal (Plätze) */
+.lg-rack { padding: 14px 12px 10px; }
+.lg-rackt { margin: 0 0 8px; font-size: 13px; color: var(--muted); text-align: center; }
+.lg-rrow { display: grid; grid-template-columns: repeat(3, 1fr) 6px repeat(3, 1fr); gap: 6px; padding: 6px 0; border-bottom: 4px solid #e8743b; }
+.lg-rA { border-bottom-color: var(--line); }
+.lg-post { background: #1f3b73; border-radius: 2px; }
+.lg-pl { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-height: 58px; padding: 6px 2px; border: 1px dashed var(--line); border-radius: 8px; background: none; color: inherit; font: inherit; cursor: pointer; }
+.lg-pl b { font-size: 17px; }
+.lg-pl small { font-size: 11px; color: var(--muted); }
+.lg-pl.full { border-style: solid; background: var(--bg); }
+.lg-pl.on { border: 2px solid var(--accent); }
+.lg-plh { margin: 14px 4px 8px; font-size: 17px; }
+@media (min-width: 700px) { .lg-pl { min-height: 76px; } .lg-pl b { font-size: 20px; } }

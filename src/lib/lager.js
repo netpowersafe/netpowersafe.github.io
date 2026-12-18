@@ -10,6 +10,7 @@ const TXT = {
     stock: 'Bestand', low: 'unter Minimum', lowN: (n) => (n === 1 ? '1 Artikel unter Mindestbestand' : `${n} Artikel unter Mindestbestand`), empty: 'Noch keine Artikel. Als Admin oben "Neuer Artikel" wählen.',
     emptyEmp: 'Noch keine Artikel im Lager.', noHit: 'Kein Artikel gefunden.',
     mine: 'Meine letzten Buchungen', all: 'Letzte Buchungen (alle)', vStock: 'Bestand', vMoves: 'Buchungen', more: 'Mehr anzeigen', noMoves: 'Noch keine Buchungen.', searchMoves: 'Buchungen suchen', cat: 'Kategorie', catPh: 'z. B. Klemmen & Zubehör', noCat: 'Ohne Kategorie', noMaker: 'Ohne Hersteller', descPh: 'z. B. Verteilerblock blau 6 mm²', allOpen: 'Alle aufklappen', allClose: 'Alle zuklappen',
+    vPlaces: 'Plätze', placeEmpty: 'leer', pickPlace: 'Platz antippen, um zu sehen, was dort liegt.', placeHead: (p) => `Platz ${p}`, placeLabels: 'Platz-Etiketten (PDF)', sheet: 'Palettenschein (PDF)', sheetCols: ['Lager-Code', 'Artikel', 'Hersteller', 'Bestand'], fileSheet: 'Palettenschein', rack: 'Palettenregal', filePlaces: 'Platz-Etiketten',
     newArt: 'Neuer Artikel', labels: 'Etiketten (PDF)', excel: 'Excel-Export', inactive: 'inaktiv',
     unknown: (c) => `Unbekannter Code: ${c}`, camHint: 'Strichcode quer ins Feld halten',
     camErr: 'Kamera nicht verfügbar. Bitte Kamerazugriff erlauben oder den Code eintippen.',
@@ -32,6 +33,7 @@ const TXT = {
     stock: 'Stock', low: 'sous le minimum', lowN: (n) => (n === 1 ? '1 article sous le stock minimum' : `${n} articles sous le stock minimum`), empty: 'Aucun article. En tant qu\'admin, choisir "Nouvel article".',
     emptyEmp: 'Aucun article en stock.', noHit: 'Aucun article trouvé.',
     mine: 'Mes derniers mouvements', all: 'Derniers mouvements (tous)', vStock: 'Stock', vMoves: 'Mouvements', more: 'Afficher plus', noMoves: 'Aucun mouvement.', searchMoves: 'Chercher un mouvement', cat: 'Catégorie', catPh: 'p. ex. Bornes & accessoires', noCat: 'Sans catégorie', noMaker: 'Sans fabricant', descPh: 'p. ex. bloc de distribution bleu 6 mm²', allOpen: 'Tout ouvrir', allClose: 'Tout fermer',
+    vPlaces: 'Emplacements', placeEmpty: 'vide', pickPlace: 'Toucher un emplacement pour voir son contenu.', placeHead: (p) => `Emplacement ${p}`, placeLabels: 'Étiquettes emplacements (PDF)', sheet: 'Fiche palette (PDF)', sheetCols: ['Code stock', 'Article', 'Fabricant', 'Stock'], fileSheet: 'Fiche_palette', rack: 'Rayonnage à palettes', filePlaces: 'Etiquettes_emplacements',
     newArt: 'Nouvel article', labels: 'Étiquettes (PDF)', excel: 'Export Excel', inactive: 'inactif',
     unknown: (c) => `Code inconnu : ${c}`, camHint: 'Tenir le code-barres à l\'horizontale dans le cadre',
     camErr: 'Caméra non disponible. Autoriser l\'accès ou saisir le code.',
@@ -52,7 +54,11 @@ const TXT = {
 };
 
 let ctx = null;         // { sb, S, esc, ICON, toast, render, saveFile, lang }
-const LS = { articles: null, mine: [], all: [], q: '', mq: '', loaded: false, photos: {}, view: 'stock', open: {}, shown: 30 };
+const LS = { articles: null, mine: [], all: [], q: '', mq: '', loaded: false, photos: {}, view: 'stock', open: {}, shown: 30, place: null };
+// Palettenregal: 3 Ebenen (A = Boden, B = 1. Traverse, C = 2. Traverse), je 6 Plätze von links (2 Felder à 3 Paletten)
+const RACK = { levels: ['A', 'B', 'C'], per: 6, bay: 3 };
+const PLACES = RACK.levels.flatMap((l) => Array.from({ length: RACK.per }, (_, i) => `${l}${i + 1}`));
+const asPlace = (c) => { const u = String(c || '').trim().toUpperCase(); return PLACES.includes(u) ? u : ''; };
 const L = () => TXT[ctx.lang()] || TXT.de;
 const isAdmin = () => !!ctx.S.profile?.is_admin;
 const esc = (s) => ctx.esc(s);
@@ -119,7 +125,26 @@ export function viewLager() {
   const nAct = (LS.articles || []).filter((x) => x.active).length;
   const vt = (v, l) => `<button type="button" class="${LS.view === v ? 'on' : ''}" data-act="lgview" data-v="${v}">${l}</button>`;
   const head = `<div class="bandhead"><div class="greet lg-greet"><h2>${t.tab}</h2><p>${t.count(nAct)}</p></div>
-    <div class="seg lg-seg" data-seg="lager"><span class="ind"></span>${vt('stock', t.vStock)}${vt('moves', t.vMoves)}</div></div>`;
+    <div class="seg seg3 lg-seg" data-seg="lager"><span class="ind"></span>${vt('stock', t.vStock)}${vt('places', t.vPlaces)}${vt('moves', t.vMoves)}</div></div>`;
+  const row = (x) => {
+    const low = x.active && x.min_stock > 0 && x.stock <= x.min_stock;
+    return `<li data-act="lgopen" data-id="${x.id}" class="${x.active ? '' : 'off'}">
+      <span class="lg-th">${photoOf(x.id) ? `<img src="${photoOf(x.id)}" alt="" loading="lazy" />` : ICON.image}</span>
+      <div><b>${esc(x.name)}</b><small>${esc(x.code)}${x.description ? ` · ${esc(x.description)}` : ''}${x.location ? ` · ${esc(x.location)}` : ''}${x.active ? '' : ` · ${t.inactive}`}</small></div>
+      <div class="r"><b class="${low ? 'neg' : ''}">${x.stock}</b><small>${esc(x.unit)}${x.min_stock > 0 ? ` · min. ${x.min_stock}` : ''}${adm && x.alarm && x.min_stock > 0 ? ' · Push' : ''}</small></div></li>`;
+  };
+  if (LS.view === 'places') {
+    const at = (p) => (LS.articles || []).filter((x) => (adm || x.active) && asPlace(x.location) === p);
+    const cell = (p) => { const n = at(p).length;
+      return `<button type="button" class="lg-pl${LS.place === p ? ' on' : ''}${n ? ' full' : ''}" data-act="lgplace" data-p="${p}"><b>${p}</b><small>${n ? t.count(n) : t.placeEmpty}</small></button>`; };
+    const rows = [...RACK.levels].reverse().map((l) => `<div class="lg-rrow lg-r${l}">${Array.from({ length: RACK.per }, (_, i) => `${i === RACK.bay ? '<i class="lg-post"></i>' : ''}${cell(`${l}${i + 1}`)}`).join('')}</div>`).join('');
+    const sel = LS.place ? at(LS.place).sort(byCode) : null;
+    return `${head}
+    <section class="card lg-rack"><p class="lg-rackt">${t.rack}</p>${rows}</section>
+    ${adm ? `<div class="exp-alt lg-adm"><button class="link exp-pick" data-act="lgplabels">${ICON.image}<span>${t.placeLabels}</span></button></div>` : ''}
+    ${!sel ? `<p class="hint center-t">${t.pickPlace}</p>`
+      : `<h3 class="lg-plh">${t.placeHead(LS.place)}</h3>${sel.length ? `<div class="exp-alt lg-adm"><button class="link exp-pick" data-act="lgsheet">${ICON.download}<span>${t.sheet}</span></button></div>` : ''}${sel.length ? `<section class="card pad0"><ul class="list lg-list">${sel.map(row).join('')}</ul></section>` : `<p class="hint center-t">${t.placeEmpty}</p>`}`}`;
+  }
   if (LS.view === 'moves') {
     const src = adm ? LS.all : LS.mine;
     const mq = LS.mq.trim().toLowerCase();
@@ -130,13 +155,6 @@ export function viewLager() {
       ${hits.length > LS.shown ? `<div class="lg-more"><button class="link exp-pick" data-act="lgmore">${t.more} (${hits.length - LS.shown})</button></div>` : ''}`
       : `<p class="hint center-t">${src.length ? t.noHit : t.noMoves}</p>`}`;
   }
-  const row = (x) => {
-    const low = x.active && x.min_stock > 0 && x.stock <= x.min_stock;
-    return `<li data-act="lgopen" data-id="${x.id}" class="${x.active ? '' : 'off'}">
-      <span class="lg-th">${photoOf(x.id) ? `<img src="${photoOf(x.id)}" alt="" loading="lazy" />` : ICON.image}</span>
-      <div><b>${esc(x.name)}</b><small>${esc(x.code)}${x.description ? ` · ${esc(x.description)}` : ''}${x.location ? ` · ${esc(x.location)}` : ''}${x.active ? '' : ` · ${t.inactive}`}</small></div>
-      <div class="r"><b class="${low ? 'neg' : ''}">${x.stock}</b><small>${esc(x.unit)}${x.min_stock > 0 ? ` · min. ${x.min_stock}` : ''}${adm && x.alarm && x.min_stock > 0 ? ' · Push' : ''}</small></div></li>`;
-  };
   // Nach Kategorie gruppieren; beim Suchen alles offen
   const groups = new Map();
   for (const x of list) { const c = x.category || t.noCat; if (!groups.has(c)) groups.set(c, []); groups.get(c).push(x); }
@@ -176,6 +194,9 @@ export function lagerAct(a, el) {
   else if (a === 'lgexcel') excelExport();
   else if (a === 'lgview') { LS.view = el.dataset.v; LS.shown = 30; ctx.render(); }
   else if (a === 'lgmore') { LS.shown += 50; ctx.render(); }
+  else if (a === 'lgplace') { const p = el.dataset.p; LS.place = LS.place === p ? null : p; ctx.render(); }
+  else if (a === 'lgplabels') placeLabelsPdf();
+  else if (a === 'lgsheet' && LS.place) sheetPdf(LS.place, (LS.articles || []).filter((x) => x.active && asPlace(x.location) === LS.place).sort(byCode));
   else if (a === 'lgcat') { const c = el.dataset.c; LS.open[c] = !LS.open[c]; ctx.render(); }
   else if (a === 'lgall') {
     const cats = [...new Set((LS.articles || []).map((x) => x.category || L().noCat))];
@@ -209,6 +230,7 @@ function handleCode(raw) {
   if (!navigator.onLine) { ctx.toast(L().offline, true); return; }
   const x = find(code);
   if (x && (x.active || isAdmin())) openBook(x);
+  else if (asPlace(code)) { LS.view = 'places'; LS.place = asPlace(code); ctx.render(); }
   else if (isAdmin()) openArticle({ code });
   else ctx.toast(L().unknown(code), true);
 }
@@ -357,6 +379,7 @@ function openArticle(x) {
     <label class="fld"><span>${t.name}</span><input name="name" required maxlength="120" value="${esc(x.name || '')}" /></label>
     <label class="fld"><span>${t.desc}</span><input name="description" maxlength="120" value="${esc(x.description || '')}" placeholder="${t.descPh}" /></label>
     <label class="fld"><span>${t.cat}</span><input name="category" maxlength="60" list="lg-cats" value="${esc(x.category || '')}" placeholder="${t.catPh}" /></label>
+    <datalist id="lg-places">${[...new Set([...PLACES, ...(LS.articles || []).map((r) => r.location).filter(Boolean)])].map((c) => `<option value="${esc(c)}"></option>`).join('')}</datalist>
     <datalist id="lg-cats">${[...new Set((LS.articles || []).map((r) => r.category).filter(Boolean))].sort().map((c) => `<option value="${esc(c)}"></option>`).join('')}</datalist>
     <div class="lg-ph">${photoOf(x.id) ? `<img src="${photoOf(x.id)}" alt="" />` : `<span>${ctx.ICON.camera}</span>`}
       <div><label class="link exp-pick">${ctx.ICON.camera}<span>${t.photoAdd}</span><input type="file" accept="image/*" name="photo" hidden /></label>
@@ -370,7 +393,7 @@ function openArticle(x) {
     <p class="hint lg-h">${t.codeHint}</p>
     <div class="exp-grid">
       <label class="fld"><span>${t.unit}</span><input name="unit" maxlength="20" value="${esc(x.unit || 'Stk')}" /></label>
-      <label class="fld"><span>${t.place}</span><input name="location" maxlength="40" value="${esc(x.location || '')}" placeholder="A1" /></label>
+      <label class="fld"><span>${t.place}</span><input name="location" maxlength="40" list="lg-places" value="${esc(x.location || '')}" placeholder="A1" /></label>
       <label class="fld"><span>${t.min}</span><input name="min" type="number" inputmode="numeric" min="0" value="${x.min_stock ?? 0}" /></label>
       ${neu ? `<label class="fld"><span>${t.start}</span><input name="start" type="number" inputmode="numeric" min="0" value="0" /></label>` : ''}
     </div>
@@ -401,7 +424,7 @@ function openArticle(x) {
     if (!name) { err.textContent = t.needName; err.hidden = false; return; }
     const row = {
       name, code: f.code.value.trim() || nextCode(), unit: f.unit.value.trim() || 'Stk',
-      location: f.location.value.trim(), min_stock: Math.max(0, parseInt(f.min.value, 10) || 0),
+      location: asPlace(f.location.value) || f.location.value.trim(), min_stock: Math.max(0, parseInt(f.min.value, 10) || 0),
       alarm: f.alarm.checked, maker: f.maker.value.trim(), maker_no: f.maker_no.value.trim(), eldas: f.eldas.value.trim(),
       category: f.category.value.trim(), description: f.description.value.trim(),
     };
@@ -477,6 +500,89 @@ async function labelsPdf(items) {
     }
     const bytes = await doc.save();
     await ctx.saveFile(bytes, items.length === 1 ? `${t.fileLabels}_${items[0].code}.pdf` : `${t.fileLabels}_${dayKey(new Date())}.pdf`);
+  } catch (e) { ctx.toast(t.error + (e.message || e), true); }
+}
+
+// Platz-Etiketten fürs Palettenregal: A4 mit 2 × 5 Etiketten à 105 × 57 mm (z. B. Avery 3425), grosser Name + Code 128
+async function placeLabelsPdf() {
+  const t = L();
+  try {
+    const { PDFDocument, StandardFonts, rgb } = await import('pdf-lib');
+    const doc = await PDFDocument.create();
+    const font = await doc.embedFont(StandardFonts.Helvetica), bold = await doc.embedFont(StandardFonts.HelveticaBold);
+    const mm = (v) => (v * 72) / 25.4;
+    const W = 210, H = 297, cols = 2, rows = 5, lw = 105, lh = 57, top = (H - rows * lh) / 2;
+    let page;
+    PLACES.forEach((p, i) => {
+      const k = i % (cols * rows);
+      if (k === 0) page = doc.addPage([mm(W), mm(H)]);
+      const cx = (k % cols) * lw, cy = H - top - (Math.floor(k / cols) + 1) * lh;
+      const size = 64, tw = bold.widthOfTextAtSize(p, size);
+      page.drawText(p, { x: mm(cx + lw / 2) - tw / 2, y: mm(cy + 26), size, font: bold });
+      const sub = winAnsi(t.rack), sw = font.widthOfTextAtSize(sub, 9);
+      page.drawText(sub, { x: mm(cx + lw / 2) - sw / 2, y: mm(cy + lh - 8), size: 9, font, color: rgb(0.35, 0.35, 0.35) });
+      const bits = code128(p), mod = 0.6, bw = bits.length * mod, bx = cx + (lw - bw) / 2, by = cy + 7, bh = 15;
+      for (let b = 0; b < bits.length;) {
+        if (bits[b] !== '1') { b++; continue; }
+        let e = b; while (bits[e] === '1') e++;
+        page.drawRectangle({ x: mm(bx + b * mod), y: mm(by), width: mm((e - b) * mod), height: mm(bh), color: rgb(0, 0, 0) });
+        b = e;
+      }
+    });
+    await ctx.saveFile(await doc.save(), `${t.filePlaces}.pdf`);
+  } catch (e) { ctx.toast(t.error + (e.message || e), true); }
+}
+
+// Palettenschein zum Aufkleben: Platzname gross mit Code 128, darunter Inhaltsliste (A4, mehrere Seiten bei Bedarf)
+async function sheetPdf(place, items) {
+  const t = L();
+  if (!items.length) { ctx.toast(t.noActive, true); return; }
+  try {
+    const { PDFDocument, StandardFonts, rgb } = await import('pdf-lib');
+    const doc = await PDFDocument.create();
+    const font = await doc.embedFont(StandardFonts.Helvetica), bold = await doc.embedFont(StandardFonts.HelveticaBold);
+    const mm = (v) => (v * 72) / 25.4, RED = rgb(0.784, 0.063, 0.18), GREY = rgb(0.35, 0.35, 0.35);
+    const W = 210, H = 297, M = 14;
+    const cut = (txt, f, size, w) => { let s = winAnsi(txt || ''); while (s && f.widthOfTextAtSize(s, size) > mm(w)) s = s.slice(0, -4) + '...'; return s; };
+    const colX = [M, M + 30, M + 120, W - M];   // Code | Artikel | Hersteller | Bestand (rechtsbündig)
+    let page, y;
+    const header = (first) => {
+      page = doc.addPage([mm(W), mm(H)]);
+      page.drawRectangle({ x: 0, y: mm(H - 8), width: mm(W), height: mm(8), color: RED });
+      y = H - 16;
+      if (first) {
+        const size = 110, tw = bold.widthOfTextAtSize(place, size);
+        page.drawText(place, { x: mm(W / 2) - tw / 2, y: mm(y - 36), size, font: bold });
+        const bits = code128(place), mod = 0.9, bw = bits.length * mod, bx = (W - bw) / 2, by = y - 62, bh = 20;
+        for (let b = 0; b < bits.length;) {
+          if (bits[b] !== '1') { b++; continue; }
+          let e = b; while (bits[e] === '1') e++;
+          page.drawRectangle({ x: mm(bx + b * mod), y: mm(by), width: mm((e - b) * mod), height: mm(bh), color: rgb(0, 0, 0) });
+          b = e;
+        }
+        const sub = winAnsi(`${t.rack} · ${t.count(items.length)} · ${t.standAt(fmtDate(dayKey(new Date())))}`), sw = font.widthOfTextAtSize(sub, 11);
+        page.drawText(sub, { x: mm(W / 2) - sw / 2, y: mm(by - 8), size: 11, font, color: GREY });
+        y = by - 18;
+      }
+      t.sheetCols.forEach((c, i) => {
+        const tx = winAnsi(c), x = i === 3 ? mm(colX[3]) - bold.widthOfTextAtSize(tx, 10) : mm(colX[i]);
+        page.drawText(tx, { x, y: mm(y), size: 10, font: bold, color: RED });
+      });
+      y -= 3; page.drawLine({ start: { x: mm(M), y: mm(y) }, end: { x: mm(W - M), y: mm(y) }, thickness: 1, color: RED }); y -= 6;
+    };
+    header(true);
+    for (const x of items) {
+      if (y < 18) header(false);
+      page.drawText(winAnsi(x.code), { x: mm(colX[0]), y: mm(y), size: 10, font });
+      page.drawText(cut(x.name, bold, 10.5, 88), { x: mm(colX[1]), y: mm(y), size: 10.5, font: bold });
+      if (x.description) page.drawText(cut(x.description, font, 8, 88), { x: mm(colX[1]), y: mm(y - 3.6), size: 8, font, color: GREY });
+      page.drawText(cut(x.maker, font, 10, 50), { x: mm(colX[2]), y: mm(y), size: 10, font });
+      const st = winAnsi(`${x.stock} ${x.unit}`);
+      page.drawText(st, { x: mm(colX[3]) - bold.widthOfTextAtSize(st, 11), y: mm(y), size: 11, font: bold });
+      y -= x.description ? 9.5 : 7;
+      page.drawLine({ start: { x: mm(M), y: mm(y + 3.4) }, end: { x: mm(W - M), y: mm(y + 3.4) }, thickness: 0.4, color: rgb(0.85, 0.85, 0.85) });
+    }
+    await ctx.saveFile(await doc.save(), `${t.fileSheet}_${place}_${dayKey(new Date())}.pdf`);
   } catch (e) { ctx.toast(t.error + (e.message || e), true); }
 }
 
