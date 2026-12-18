@@ -566,6 +566,7 @@ async function sheetPdf(place, items) {
         page.drawText(sub, { x: mm(W / 2) - sw / 2, y: mm(by - 8), size: 11, font, color: GREY });
         y = by - 18;
       }
+      if (items.length > 22) { y -= 2; return; }
       t.sheetCols.forEach((c, i) => {
         const tx = winAnsi(c), x = i === 3 ? mm(colX[3]) - bold.widthOfTextAtSize(tx, 10) : mm(colX[i]);
         page.drawText(tx, { x, y: mm(y), size: 10, font: bold, color: RED });
@@ -573,16 +574,32 @@ async function sheetPdf(place, items) {
       y -= 3; page.drawLine({ start: { x: mm(M), y: mm(y) }, end: { x: mm(W - M), y: mm(y) }, thickness: 1, color: RED }); y -= 6;
     };
     header(true);
-    for (const x of items) {
-      if (y < 18) header(false);
-      page.drawText(winAnsi(x.code), { x: mm(colX[0]), y: mm(y), size: 10, font });
-      page.drawText(cut(x.name, bold, 10.5, 88), { x: mm(colX[1]), y: mm(y), size: 10.5, font: bold });
-      if (x.description) page.drawText(cut(x.description, font, 8, 88), { x: mm(colX[1]), y: mm(y - 3.6), size: 8, font, color: GREY });
-      page.drawText(cut(x.maker, font, 10, 50), { x: mm(colX[2]), y: mm(y), size: 10, font });
-      const st = winAnsi(`${x.stock} ${x.unit}`);
-      page.drawText(st, { x: mm(colX[3]) - bold.widthOfTextAtSize(st, 11), y: mm(y), size: 11, font: bold });
-      y -= x.description ? 9.5 : 7;
-      page.drawLine({ start: { x: mm(M), y: mm(y + 3.4) }, end: { x: mm(W - M), y: mm(y + 3.4) }, thickness: 0.4, color: rgb(0.85, 0.85, 0.85) });
+    if (items.length <= 22) {
+      for (const x of items) {
+        if (y < 18) header(false);
+        page.drawText(winAnsi(x.code), { x: mm(colX[0]), y: mm(y), size: 10, font });
+        page.drawText(cut(x.name, bold, 10.5, 88), { x: mm(colX[1]), y: mm(y), size: 10.5, font: bold });
+        if (x.description) page.drawText(cut(x.description, font, 8, 88), { x: mm(colX[1]), y: mm(y - 3.6), size: 8, font, color: GREY });
+        page.drawText(cut(x.maker, font, 10, 50), { x: mm(colX[2]), y: mm(y), size: 10, font });
+        const st = winAnsi(`${x.stock} ${x.unit}`);
+        page.drawText(st, { x: mm(colX[3]) - bold.widthOfTextAtSize(st, 11), y: mm(y), size: 11, font: bold });
+        y -= x.description ? 9.5 : 7;
+        page.drawLine({ start: { x: mm(M), y: mm(y + 3.4) }, end: { x: mm(W - M), y: mm(y + 3.4) }, thickness: 0.4, color: rgb(0.85, 0.85, 0.85) });
+      }
+    } else {
+      // Viele Artikel: zwei Spalten (Code · Typ + Hersteller · Bestand), damit der Schein auf eine Seite passt
+      const y0 = y, half = (W - 2 * M - 8) / 2, rowH = Math.min(7, (y0 - 12) / Math.ceil(items.length / 2));
+      items.forEach((x, i) => {
+        const c = i < Math.ceil(items.length / 2) ? 0 : 1, r = c ? i - Math.ceil(items.length / 2) : i;
+        const bx = M + c * (half + 8), yy = y0 - r * rowH;
+        page.drawText(winAnsi(x.code.replace(/^NPS-/, '')), { x: mm(bx), y: mm(yy), size: 8, font, color: GREY });
+        const st = winAnsi(`${x.stock}${x.unit === 'Stk' ? '' : ` ${x.unit}`}`);
+        const nm = cut(`${x.name}`, bold, 9, half - 30), nw = bold.widthOfTextAtSize(nm, 9);
+        page.drawText(nm, { x: mm(bx + 10), y: mm(yy), size: 9, font: bold });
+        page.drawText(cut(x.maker, font, 7.5, half - 32 - nw / mm(1)), { x: mm(bx + 10) + nw + 4, y: mm(yy), size: 7.5, font, color: GREY });
+        page.drawText(st, { x: mm(bx + half) - bold.widthOfTextAtSize(st, 10), y: mm(yy), size: 10, font: bold });
+        page.drawLine({ start: { x: mm(bx), y: mm(yy - rowH + 4.6) }, end: { x: mm(bx + half), y: mm(yy - rowH + 4.6) }, thickness: 0.3, color: rgb(0.85, 0.85, 0.85) });
+      });
     }
     await ctx.saveFile(await doc.save(), `${t.fileSheet}_${place}_${dayKey(new Date())}.pdf`);
   } catch (e) { ctx.toast(t.error + (e.message || e), true); }
