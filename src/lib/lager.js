@@ -535,6 +535,19 @@ async function placeLabelsPdf() {
   } catch (e) { ctx.toast(t.error + (e.message || e), true); }
 }
 
+// Rote Kopfleiste mit weissem NPS-Logo links und Titel rechts (für Lager-PDFs)
+let logoW;
+async function brandBar(doc, page, W, H, title, bold, rgb) {
+  const mm = (v) => (v * 72) / 25.4, bh = 16;
+  page.drawRectangle({ x: 0, y: mm(H - bh), width: mm(W), height: mm(bh), color: rgb(0.784, 0.063, 0.18) });
+  try {
+    if (logoW === undefined) { const r = await fetch(`${import.meta.env.BASE_URL}logo-white.png`); logoW = r.ok ? new Uint8Array(await r.arrayBuffer()) : null; }
+    if (logoW) { const img = await doc.embedPng(logoW), h = mm(10), w = (img.width / img.height) * h; page.drawImage(img, { x: mm(12), y: mm(H - bh / 2) - h / 2, width: w, height: h }); }
+  } catch { /* ohne Logo */ }
+  if (title) { const s = winAnsi(title), size = 15; page.drawText(s, { x: mm(W - 12) - bold.widthOfTextAtSize(s, size), y: mm(H - bh / 2) - size * 0.35, size, font: bold, color: rgb(1, 1, 1) }); }
+  return H - bh;
+}
+
 // Palettenschein zum Aufkleben: Platzname gross mit Code 128, darunter Inhaltsliste (A4, mehrere Seiten bei Bedarf)
 async function sheetPdf(place, items) {
   const t = L();
@@ -548,10 +561,9 @@ async function sheetPdf(place, items) {
     const cut = (txt, f, size, w) => { let s = winAnsi(txt || ''); while (s && f.widthOfTextAtSize(s, size) > mm(w)) s = s.slice(0, -4) + '...'; return s; };
     const colX = [M, M + 30, M + 120, W - M];   // Code | Artikel | Hersteller | Bestand (rechtsbündig)
     let page, y;
-    const header = (first) => {
+    const header = async (first) => {
       page = doc.addPage([mm(W), mm(H)]);
-      page.drawRectangle({ x: 0, y: mm(H - 8), width: mm(W), height: mm(8), color: RED });
-      y = H - 16;
+      y = (await brandBar(doc, page, W, H, t.rack, bold, rgb)) - 10;
       if (first) {
         const size = 110, tw = bold.widthOfTextAtSize(place, size);
         page.drawText(place, { x: mm(W / 2) - tw / 2, y: mm(y - 36), size, font: bold });
@@ -562,7 +574,7 @@ async function sheetPdf(place, items) {
           page.drawRectangle({ x: mm(bx + b * mod), y: mm(by), width: mm((e - b) * mod), height: mm(bh), color: rgb(0, 0, 0) });
           b = e;
         }
-        const sub = winAnsi(`${t.rack} · ${t.count(items.length)} · ${t.standAt(fmtDate(dayKey(new Date())))}`), sw = font.widthOfTextAtSize(sub, 11);
+        const sub = winAnsi(`${t.count(items.length)} · ${t.standAt(fmtDate(dayKey(new Date())))}`), sw = font.widthOfTextAtSize(sub, 11);
         page.drawText(sub, { x: mm(W / 2) - sw / 2, y: mm(by - 8), size: 11, font, color: GREY });
         y = by - 18;
       }
@@ -573,10 +585,10 @@ async function sheetPdf(place, items) {
       });
       y -= 3; page.drawLine({ start: { x: mm(M), y: mm(y) }, end: { x: mm(W - M), y: mm(y) }, thickness: 1, color: RED }); y -= 6;
     };
-    header(true);
+    await header(true);
     if (items.length <= 22) {
       for (const x of items) {
-        if (y < 18) header(false);
+        if (y < 18) await header(false);
         page.drawText(winAnsi(x.code), { x: mm(colX[0]), y: mm(y), size: 10, font });
         page.drawText(cut(x.name, bold, 10.5, 88), { x: mm(colX[1]), y: mm(y), size: 10.5, font: bold });
         if (x.description) page.drawText(cut(x.description, font, 8, 88), { x: mm(colX[1]), y: mm(y - 3.6), size: 8, font, color: GREY });
@@ -612,32 +624,31 @@ async function planPdf(here) {
     const { PDFDocument, StandardFonts, rgb } = await import('pdf-lib');
     const doc = await PDFDocument.create();
     const font = await doc.embedFont(StandardFonts.Helvetica), bold = await doc.embedFont(StandardFonts.HelveticaBold);
-    const mm = (v) => (v * 72) / 25.4, RED = rgb(0.784, 0.063, 0.18), BLUE = rgb(0.12, 0.23, 0.45), ORANGE = rgb(0.91, 0.45, 0.23);
+    const mm = (v) => (v * 72) / 25.4, RED = rgb(0.784, 0.063, 0.18), INK = rgb(0.16, 0.18, 0.22), SOFT = rgb(0.957, 0.961, 0.969);
+    const BLUE = rgb(0.12, 0.23, 0.45), ORANGE = rgb(0.91, 0.45, 0.23);
     const W = 297, H = 210, page = doc.addPage([mm(W), mm(H)]);
-    const ctr = (txt, f, size, x, y, color = rgb(0, 0, 0)) => { const s = winAnsi(txt); page.drawText(s, { x: mm(x) - f.widthOfTextAtSize(s, size) / 2, y: mm(y), size, font: f, color }); };
-    page.drawRectangle({ x: 0, y: mm(H - 10), width: mm(W), height: mm(10), color: RED });
-    ctr(t.rack, bold, 26, W / 2, H - 26);
-    const L0 = 22, R0 = W - 22, post = 5, gap = 3, cellH = 38, base = 30;
+    const ctr = (txt, f, size, x, y, color = INK) => { const s = winAnsi(txt); page.drawText(s, { x: mm(x) - f.widthOfTextAtSize(s, size) / 2, y: mm(y), size, font: f, color }); };
+    await brandBar(doc, page, W, H, t.rack, bold, rgb);
+    const L0 = 34, R0 = W - 20, post = 2.5, gap = 4, cellH = 36, rowGap = 10, base = 34;
     const cw = (R0 - L0 - 3 * post - 2 * RACK.per * gap) / RACK.per;
-    const levels = RACK.levels.length;
-    // Pfosten links, Mitte, rechts
-    const topY = base + levels * (cellH + 6) + 4;
+    const n = RACK.levels.length, topY = base + n * (cellH + rowGap);
     const posts = [L0, L0 + post + RACK.bay * (cw + 2 * gap), R0 - post];
-    for (const px of posts) page.drawRectangle({ x: mm(px), y: mm(base - 4), width: mm(post), height: mm(topY - base + 4), color: BLUE });
+    for (const px of posts) page.drawRectangle({ x: mm(px), y: mm(base - 6), width: mm(post), height: mm(topY - base + 4), color: BLUE });
     RACK.levels.forEach((lv, li) => {
-      const y0 = base + li * (cellH + 6);
-      // Traverse (Boden grau)
-      page.drawRectangle({ x: mm(L0), y: mm(y0 - 4), width: mm(R0 - L0), height: mm(li ? 3 : 1.5), color: li ? ORANGE : rgb(0.6, 0.6, 0.6) });
+      const y0 = base + li * (cellH + rowGap);
+      ctr(lv, bold, 22, L0 - 12, y0 + cellH / 2 - 4, rgb(0.6, 0.62, 0.66));
+      if (li) page.drawRectangle({ x: mm(L0), y: mm(y0 - 4), width: mm(R0 - L0), height: mm(1.6), color: ORANGE });
       for (let i = 0; i < RACK.per; i++) {
         const p = `${lv}${i + 1}`, on = p === here;
         const x = L0 + post + gap + i * (cw + 2 * gap) + (i >= RACK.bay ? post : 0);
-        page.drawRectangle({ x: mm(x), y: mm(y0), width: mm(cw), height: mm(cellH - 2), color: on ? RED : rgb(1, 1, 1), borderColor: on ? RED : rgb(0.55, 0.55, 0.55), borderWidth: 1.2 });
-        ctr(p, bold, 34, x + cw / 2, y0 + (on ? 15 : 13), on ? rgb(1, 1, 1) : rgb(0, 0, 0));
-        if (on) ctr(t.planHere, bold, 10, x + cw / 2, y0 + 5, rgb(1, 1, 1));
+        page.drawRectangle({ x: mm(x), y: mm(y0), width: mm(cw), height: mm(cellH - 4), color: on ? RED : SOFT });
+        ctr(p, bold, 30, x + cw / 2, y0 + (on ? 14 : 11), on ? rgb(1, 1, 1) : INK);
+        if (on) ctr(t.planHere, bold, 9.5, x + cw / 2, y0 + 5, rgb(1, 1, 1));
       }
     });
-    page.drawRectangle({ x: mm(L0), y: mm(topY), width: mm(R0 - L0), height: mm(3), color: ORANGE });
-    ctr(t.planLegend, font, 12, W / 2, 12, rgb(0.3, 0.3, 0.3));
+    page.drawRectangle({ x: mm(L0), y: mm(base - 6), width: mm(R0 - L0), height: mm(0.6), color: rgb(0.7, 0.7, 0.72) });
+    page.drawRectangle({ x: mm(L0), y: mm(topY - 4), width: mm(R0 - L0), height: mm(1.6), color: ORANGE });
+    ctr(t.planLegend, font, 11, (L0 + R0) / 2, 14, rgb(0.42, 0.44, 0.48));
     await ctx.saveFile(await doc.save(), `${t.filePlan}${here ? `_${here}` : ''}.pdf`);
   } catch (e) { ctx.toast(t.error + (e.message || e), true); }
 }
