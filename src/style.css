@@ -975,3 +975,10 @@ html[data-ui="nps"] .bandhead > .weeknav { width: 100%; }
 html[data-ui="nps"] .band-seg { background: var(--card); border: 0; box-shadow: 0 1px 2px rgba(0,0,0,.06), 0 4px 14px rgba(0,0,0,.08); margin: 0 auto 12px; }
 html[data-ui="nps"] .band-seg .ind, html[data-ui="nps"][data-theme] .band-seg .ind { background: var(--band); background-clip: padding-box; border: 3px solid transparent; border-radius: 12px; }
 html[data-ui="nps"] .band-seg button.on { color: #fff; }
+/* Schrift im roten Band auf allen Seiten gleich gross (Titel + Untertitel) */
+html[data-ui="nps"] .bandhead :is(.greet h2, .greet.lg-greet h2, .weeknav b) { font-size: 22px; font-weight: 650; line-height: 1.25; letter-spacing: -.01em; display: block; }
+html[data-ui="nps"] .bandhead :is(.greet p, .greet.lg-greet p, .weeknav small) { font-size: 15px; line-height: 1.3; margin-top: 3px; }
+@media (min-width: 700px) {
+  html[data-ui="nps"] .bandhead :is(.greet h2, .greet.lg-greet h2, .weeknav b) { font-size: 30px; }
+  html[data-ui="nps"] .bandhead :is(.greet p, .greet.lg-greet p, .weeknav small) { font-size: 17px; margin-top: 5px; }
+}
