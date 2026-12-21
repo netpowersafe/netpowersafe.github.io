@@ -1105,7 +1105,7 @@ function tickDial() {
 
 function viewLogin() {
   const L = T();
-  return `<div class="login-wrap">
+  return `<div class="login-wrap"><div class="login-card">
     <img class="login-logo" src="${import.meta.env.BASE_URL}logo.png" alt="Net Powersafe SA" />
     ${loginDial()}
     <form class="login" id="login" novalidate>
@@ -1116,7 +1116,7 @@ function viewLogin() {
       <button class="btn login-btn" ${S.busy ? 'disabled' : ''}>${S.busy ? L.loggingIn : L.login}</button>
       ${S.loginErr ? `<p class="login-err">${esc(S.loginErr)}</p>` : ''}
     </form>
-  </div>`;
+  </div></div>`;
 }
 
 // ---------------- Einstellungen ----------------
