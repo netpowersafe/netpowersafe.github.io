@@ -35,6 +35,8 @@
     try {
       var t = matchMedia('(prefers-color-scheme: dark)').matches ? 'dunkel' : 'weiss';   // NPS-Design, hell/dunkel wie das Gerät
       var hr = new Date().getHours();
+      // Weihnachten: 21.–26. Dezember leichter Schneefall im roten Band (danach automatisch aus)
+      var dd = new Date(); if (dd.getMonth() === 11 && dd.getDate() >= 21 && dd.getDate() <= 26) document.documentElement.dataset.xmas = '1';
       document.documentElement.dataset.tod = hr >= 5 && hr < 11 ? 'morgen' : hr < 17 && hr >= 11 ? 'tag' : hr >= 17 && hr < 21 ? 'abend' : 'nacht';
       document.documentElement.dataset.theme = t;
       document.documentElement.dataset.ui = 'nps';

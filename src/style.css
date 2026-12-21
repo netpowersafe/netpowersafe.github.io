@@ -982,3 +982,22 @@ html[data-ui="nps"] .bandhead :is(.greet p, .greet.lg-greet p, .weeknav small) {
   html[data-ui="nps"] .bandhead :is(.greet h2, .greet.lg-greet h2, .weeknav b) { font-size: 30px; }
   html[data-ui="nps"] .bandhead :is(.greet p, .greet.lg-greet p, .weeknav small) { font-size: 17px; margin-top: 5px; }
 }
+
+/* Weihnachten (21.–26.12., gesetzt in index.html): leiser Schneefall im roten Band */
+html[data-xmas] .bandhead { position: relative; overflow: hidden; }
+html[data-xmas] .bandhead > * { position: relative; z-index: 1; }
+html[data-xmas] .bandhead::before {
+  content: ''; position: absolute; inset: 0; pointer-events: none; z-index: 0;
+  background-image:
+    radial-gradient(4px 4px at 20px 30px, rgba(255,255,255,.85) 50%, transparent 52%),
+    radial-gradient(3px 3px at 75px 80px, rgba(255,255,255,.7) 50%, transparent 52%),
+    radial-gradient(5px 5px at 130px 15px, rgba(255,255,255,.8) 50%, transparent 52%),
+    radial-gradient(3px 3px at 170px 110px, rgba(255,255,255,.65) 50%, transparent 52%),
+    radial-gradient(2.5px 2.5px at 45px 140px, rgba(255,255,255,.55) 50%, transparent 52%),
+    radial-gradient(4px 4px at 105px 55px, rgba(255,255,255,.6) 50%, transparent 52%),
+    radial-gradient(2.5px 2.5px at 155px 160px, rgba(255,255,255,.5) 50%, transparent 52%);
+  background-size: 200px 180px;
+  animation: xmas-snow 14s linear infinite;
+}
+@keyframes xmas-snow { from { background-position: 0 0; } to { background-position: 40px 180px; } }
+@media (prefers-reduced-motion: reduce) { html[data-xmas] .bandhead::before { animation: none; } }

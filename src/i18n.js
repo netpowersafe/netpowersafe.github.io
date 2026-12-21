@@ -1,5 +1,7 @@
 // Sprache (DE/FR) und Theme – pro Gerät gespeichert
 const STORE = 'stempeluhr.prefs';
+// 24.–26. Dezember: Weihnachtsgruss statt Tageszeit-Gruss
+const xmasDay = () => { const d = new Date(); return d.getMonth() === 11 && d.getDate() >= 24 && d.getDate() <= 26; };
 
 const DICT = {
   de: {
@@ -44,7 +46,7 @@ const DICT = {
     clockIn: 'Einstempeln', clockOut: 'Ausstempeln', pause: 'Pause', pauseEnd: 'Pause beenden',
     bioTitle: 'Face ID', bioText: 'App mit Face ID sperren', bioOn: 'Face ID ist aktiv',
     bioUnlock: 'Mit Face ID entsperren', bioPassword: 'Stattdessen mit Passwort anmelden',
-    greet: (h) => (h < 11 ? 'Guten Morgen' : h < 18 ? 'Guten Tag' : 'Guten Abend'),
+    greet: (h) => (xmasDay() ? 'Frohe Weihnachten' : h < 11 ? 'Guten Morgen' : h < 18 ? 'Guten Tag' : 'Guten Abend'),
     endAt: (t) => `Feierabend ab ${t}`, endAfterBreak: (m) => `Nach der Pause noch ${m} bis Feierabend`,
     sollReached: 'Soll für heute erreicht', niceEvening: 'Schönen Feierabend',
     overNow: (m) => `Soll erreicht · +${m} Überzeit`, pauseMissing: (m) => `Pause ${m} fällig`,
@@ -174,7 +176,7 @@ const DICT = {
     clockIn: 'Timbrer l’entrée', clockOut: 'Timbrer la sortie', pause: 'Pause', pauseEnd: 'Fin de pause',
     bioTitle: 'Face ID', bioText: 'Verrouiller l’app avec Face ID', bioOn: 'Face ID activé',
     bioUnlock: 'Déverrouiller avec Face ID', bioPassword: 'Se connecter avec le mot de passe',
-    greet: (h) => (h < 18 ? 'Bonjour' : 'Bonsoir'),
+    greet: (h) => (xmasDay() ? 'Joyeux Noël' : h < 18 ? 'Bonjour' : 'Bonsoir'),
     endAt: (t) => `Fin de journée à ${t}`, endAfterBreak: (m) => `Après la pause, encore ${m} avant la fin`,
     sollReached: 'Temps du jour atteint', niceEvening: 'Bonne soirée',
     overNow: (m) => `Temps atteint · +${m} heures sup.`, pauseMissing: (m) => `pause ${m} due`,
