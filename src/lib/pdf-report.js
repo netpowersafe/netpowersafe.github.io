@@ -4,6 +4,8 @@ import { CONFIG } from '../config.js';
 import { hhmm, fmtDate, fmtMin, isoWeek, weekday } from './time.js';
 import { pdfText, pdfSafe, fitText, wrapText } from './pdf-i18n.js';
 
+// Zuschlag/Nacht nicht mitten im Ausdruck umbrechen
+const nb = (s) => s.replace(/ /g, '\u00a0');
 const C = {
   text: rgb(0.11, 0.12, 0.14),
   muted: rgb(0.27, 0.29, 0.32),   // dunkler, damit es gedruckt gut lesbar ist
@@ -105,7 +107,7 @@ export async function buildMonthPdf(ym, st, saldo, logo = null, opts = {}) {
   let y = header(ctx, t.monthSheet.toUpperCase(), name, `${fmtDate(st.from)} – ${fmtDate(st.to)}${st.partial ? ` · ${t.asOfToday}` : ''}`);
 
   y -= 20;
-  const X = { day: M, date: M + 22, kw: M + 80, in: M + 130, out: M + 172, pause: M + 212, total: M + 250, note: M + 266 };
+  const X = { day: M, date: M + 22, kw: M + 60, in: M + 104, out: M + 142, pause: M + 178, total: M + 216, note: M + 232 };   // Datum ohne Jahr (steht im Kopf)
   const tableHead = () => {
     for (const [h, x, a] of [[t.day, X.day], [t.date, X.date], [t.week, X.kw], [t.in, X.in, 'right'], [t.out, X.out, 'right'],
       [t.pause, X.pause, 'right'], [t.total, X.total, 'right'], [t.note, X.note]]) text(h.toUpperCase(), a === 'right' && x !== X.total ? x - 4 : x, y, { size: 6.5, f: bold, color: C.muted, align: a });
@@ -114,21 +116,20 @@ export async function buildMonthPdf(ym, st, saldo, logo = null, opts = {}) {
   };
   tableHead();
 
-  // Bemerkung: Tagesnotiz (und Feiertag usw.) vollständig in der Spalte, bei Bedarf mehrzeilig;
-  // Zuschlag/Nacht als kleine Zusatzzeile darunter. Alle Spalten oben bündig.
-  const noteW = W - M - X.note, lineH = 9.5, subH = 8.5;
+  // Bemerkung: alle Zeilen gleich hoch. Notiz, Feiertag, Zuschlag und Nacht vollständig in der Spalte,
+  // in einheitlicher kleiner Schrift auf höchstens zwei Zeilen, vertikal zur Zeile zentriert.
+  const noteW = W - M - X.note, nSize = 7, nLead = 7.6;
   const rows = st.days.map((d) => {
-    const main = [t.label(d.label), pdfSafe(opts.notes?.get(d.day))].filter(Boolean).join(' · ');
-    const sub = [d.bonus ? t.bonusNote(fmtMin(d.bonus)) : null, d.nightMin ? t.nightNote(fmtMin(d.nightMin)) : null].filter(Boolean).join(' · ');
-    const lines = main ? wrapText(main, ctx.font, 8, noteW) : [];
-    return { d, lines, sub, extra: Math.max(0, lines.length - 1) * lineH + (sub ? subH : 0) };
+    const all = [t.label(d.label), pdfSafe(opts.notes?.get(d.day)),
+      d.bonus ? nb(t.bonusNote(fmtMin(d.bonus))) : null, d.nightMin ? nb(t.nightNote(fmtMin(d.nightMin))) : null].filter(Boolean).join(' · ');
+    let lines = all ? wrapText(all, ctx.font, nSize, noteW) : [];
+    if (lines.length > 2) lines = [lines[0], fitText(lines.slice(1).join(' '), ctx.font, nSize, noteW)];
+    return { d, lines, extra: 0 };
   });
-  const extraH = rows.reduce((a, r) => a + r.extra, 0);
 
   // Zeilenhöhe so wählen, dass Zusammenfassung + 4 Fussnoten sicher über der Fusszeile Platz haben.
-  // Reicht der Platz nicht, geht die Tabelle auf einer weiteren Seite weiter.
   const reserve = 24 + 54 + 20 + 4 * 11 + 14 + M;
-  const rowH = Math.max(13, Math.min(16.2, (y - reserve - extraH) / st.days.length));
+  const rowH = Math.min(17, (y - reserve) / st.days.length);
   const newPage = () => {
     pageFooter(ctx);
     ctx.page = ctx.doc.addPage([W, ctx.H]);
@@ -136,16 +137,16 @@ export async function buildMonthPdf(ym, st, saldo, logo = null, opts = {}) {
     tableHead();
   };
   let manual = false;
-  for (const { d, lines, sub, extra } of rows) {
+  for (const { d, lines, extra } of rows) {
     const h = rowH + extra;
     if (y - h < M + 6) newPage();
-    const base = y - rowH + 4.5;   // Grundlinie der ersten Zeile
+    const base = y - rowH / 2 - 3;   // Grundlinie, vertikal zentriert
     const wd = weekday(d.day);
     const has = !!d.in;
     const quiet = (wd >= 5 && !has) || !d.counted || (!d.done && !has);
     const col = quiet ? C.faint : C.text;
     text(t.daysShort[wd], X.day, base, { color: col });
-    text(fmtDate(d.day), X.date, base, { color: quiet ? C.faint : C.muted });
+    text(fmtDate(d.day).slice(0, 6), X.date, base, { color: quiet ? C.faint : C.muted });
     if (wd === 0) text(String(isoWeek(d.day).week), X.kw, base, { color: C.muted, size: 8 });
     if (has) {
       const st_ = () => {};   // Korrektur-Sterne werden nicht mehr angezeigt
@@ -155,8 +156,8 @@ export async function buildMonthPdf(ym, st, saldo, logo = null, opts = {}) {
       text(fmtMin(d.pause), X.pause - 4, base, { align: 'right', color: C.muted });
     }
     if (d.counted && d.done && (d.dayTotal || d.soll)) text(fmtMin(d.dayTotal), X.total, base, { align: 'right', f: bold, color: col });
-    lines.forEach((line, k) => text(line, X.note, base - k * lineH, { size: 8, color: quiet ? C.faint : C.muted }));
-    if (sub) text(sub, X.note, base - Math.max(0, lines.length - 1) * lineH - subH, { size: 6.5, color: C.faint });
+    const top = base + 0.5 + (lines.length - 1) * nLead / 2;
+    lines.forEach((line, k) => text(line, X.note, top - k * nLead, { size: nSize, color: quiet ? C.faint : C.muted }));
     y -= h;
     if (wd === 6) hline(y, 0.5, C.line);
     else if (d.day !== st.to) hline(y, 0.2, C.band);

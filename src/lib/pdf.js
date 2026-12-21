@@ -4,6 +4,8 @@ import { CONFIG } from '../config.js';
 import { hhmm, fmtDate, fmtMin } from './time.js';
 import { pdfText, pdfSafe, fitText, wrapText } from './pdf-i18n.js';
 
+// Zuschlag/Nacht nicht mitten im Ausdruck umbrechen
+const nb = (s) => s.replace(/ /g, '\u00a0');
 const C = {
   text: rgb(0.11, 0.12, 0.14),
   muted: rgb(0.27, 0.29, 0.32),   // dunkler, damit es gedruckt gut lesbar ist
@@ -73,27 +75,27 @@ export async function buildWeekPdf(w, saldo, logo = null, opts = {}) {
 
   // ---- Tabelle ----
   y -= 26;
-  const X = { day: M, date: M + 66, in: M + 160, out: M + 206, pause: M + 254, total: M + 300, note: M + 320 };
+  const X = { day: M, date: M + 62, in: M + 156, out: M + 196, pause: M + 236, total: M + 274, note: M + 292 };
   const head = [[t.day, X.day, 'left'], [t.date, X.date, 'left'], [t.in, X.in, 'right'], [t.out, X.out, 'right'],
     [t.pause, X.pause, 'right'], [t.total, X.total, 'right'], [t.note, X.note, 'left']];
   for (const [h, x, a] of head) text(h.toUpperCase(), a === 'right' && x !== X.total ? x - 5 : x, y, { size: 7, f: bold, color: C.muted, align: a });
   y -= 10;
   hline(y, 0.8, C.faint);
 
-  const rowH = 24, lineH = 11, noteW = W - M - X.note;
+  // Alle Zeilen gleich hoch; Bemerkung vollständig (höchstens zwei Zeilen), vertikal zentriert
+  const rowH = 32, nSize = 8, nLead = 9.2, noteW = W - M - X.note;
   let anyManual = false, anyAuto = false;
   for (const [i, d] of w.days.entries()) {
-    // Bemerkung vollständig in der Spalte (mehrzeilig), Zuschlag/Nacht als kleine Zeile darunter; alles oben bündig
-    const main = [t.label(d.label), pdfSafe(opts.notes?.get(d.day)), d.incomplete ? t.missingOut : null].filter(Boolean).join(' · ');
-    const sub = [d.bonus ? t.bonusNote(fmtMin(d.bonus)) : null, d.nightMin ? t.nightNote(fmtMin(d.nightMin)) : null].filter(Boolean).join(' · ');
-    const lines = main ? wrapText(main, font, 8.5, noteW) : [];
-    const h = rowH + Math.max(0, lines.length - 1) * lineH + (sub ? 10 : 0);
-    const by = y - 16;   // Grundlinie der ersten Zeile
-    y -= h;
+    const all = [t.label(d.label), pdfSafe(opts.notes?.get(d.day)), d.bonus ? nb(t.bonusNote(fmtMin(d.bonus))) : null,
+      d.nightMin ? nb(t.nightNote(fmtMin(d.nightMin))) : null, d.incomplete ? t.missingOut : null].filter(Boolean).join(' · ');
+    let lines = all ? wrapText(all, font, nSize, noteW) : [];
+    if (lines.length > 3) lines = [lines[0], lines[1], fitText(lines.slice(2).join(' '), font, nSize, noteW)];
+    const by = y - rowH / 2 - 3.5;   // Grundlinie, vertikal zentriert
+    y -= rowH;
     const has = !!d.in;
     const weekend = i >= 5;
-    lines.forEach((line, k) => text(line, X.note, by - k * lineH, { size: 8.5, color: C.muted }));
-    if (sub) text(sub, X.note, by - Math.max(0, lines.length - 1) * lineH - 10, { size: 7, color: C.faint });
+    const top = by + 0.5 + (lines.length - 1) * nLead / 2;
+    lines.forEach((line, k) => text(line, X.note, top - k * nLead, { size: nSize, color: C.muted }));
     if (weekend && !has) {
       text(t.days[i], X.day, by, { color: C.faint });
       text(fmtDate(d.day), X.date, by, { color: C.faint });
