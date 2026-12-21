@@ -555,7 +555,7 @@ function viewWeek() {
   const rows = w.days.map((d, i) => {
     const has = !!d.in;
     const cls = [i >= 5 ? 'we' : '', d.day === today ? 'today' : '', d.day < CONFIG.startDate ? 'pre' : ''].join(' ');
-    const mark = () => '';   // Korrektur-Sterne werden nicht mehr angezeigt (Wunsch Tjark)
+    const mark = (b) => (b ? '<sup>*</sup>' : '');   // * = nachträglich bearbeitet
     return `<tr class="${cls}" data-act="edit" data-day="${d.day}">
       <td>${L.daysShort[i]} <small>${fmtDate(d.day).slice(0, 5)}</small></td>
       <td>${has ? hhmm(d.in) + mark(d.manualIn) : ''}</td>

@@ -3,6 +3,11 @@ import { CONFIG } from '../config.js';
 import { dayKey, addDays, weekday, mondayOf, isoWeek, hhmm } from './time.js';
 import { holidayName } from './holidays.js';
 
+// Stempel-IDs, deren Korrektur-Stern nicht angezeigt wird (Wunsch Tjark, 21.12.2026: KW 47 und KW 51).
+// Das Bearbeitet-Kennzeichen in der Datenbank bleibt erhalten.
+const HIDE_STAR = new Set([96, 100, 107, 162, 163, 164, 166, 167]);
+const isManual = (e) => !!e.manual && !HIDE_STAR.has(Number(e.id));
+
 /** Mindestpause nach ArG Art. 15 für eine Netto-Arbeitszeit (Minuten) */
 export function lawBreak(netMin) {
   if (netMin > 540) return 60; // > 9 h
@@ -80,18 +85,18 @@ export function dayStats(events, isToday, now = new Date()) {
         (e.kind === 'break_start' && st !== 'work') || (e.kind === 'break_end' && st !== 'break')) continue;
     lastT = t;
     if (e.kind === 'in') {
-      if (!r.in) { r.in = new Date(t); r.manualIn = !!e.manual; }
-      else if (lastOutT != null) { stampedMs += t - lastOutT; if (e.manual) r.manualPause = true; }
+      if (!r.in) { r.in = new Date(t); r.manualIn = isManual(e); }
+      else if (lastOutT != null) { stampedMs += t - lastOutT; if (isManual(e)) r.manualPause = true; }
       st = 'work'; workStart = t;
     } else if (e.kind === 'break_start') {
       if (workStart != null) segs.push([workStart, t]);
-      breakStart = t; st = 'break'; workStart = null; if (e.manual) r.manualPause = true;
+      breakStart = t; st = 'break'; workStart = null; if (isManual(e)) r.manualPause = true;
     } else if (e.kind === 'break_end') {
       if (breakStart != null) stampedMs += t - breakStart;
-      breakStart = null; st = 'work'; workStart = t; if (e.manual) r.manualPause = true;
+      breakStart = null; st = 'work'; workStart = t; if (isManual(e)) r.manualPause = true;
     } else if (e.kind === 'out') {
       if (workStart != null) segs.push([workStart, t]);
-      lastOutT = t; r.out = new Date(t); r.manualOut = !!e.manual; st = 'off'; workStart = null;
+      lastOutT = t; r.out = new Date(t); r.manualOut = isManual(e); st = 'off'; workStart = null;
     }
   }
   r.state = st;
