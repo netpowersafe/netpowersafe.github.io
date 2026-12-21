@@ -84,10 +84,12 @@ export async function buildWeekPdf(w, saldo, logo = null, opts = {}) {
   let anyManual = false, anyAuto = false;
   for (const [i, d] of w.days.entries()) {
     // Tagesnotiz: eigene kleine Zeile unter dem Tag
-    const dn = pdfSafe(opts.notes?.get(d.day));
-    y -= rowH + (dn ? 11 : 0);
-    const by = y + (dn ? 11 : 0);
-    if (dn) text(fitText(dn, font, 7.5, W - M - X.date), X.date, y + 5, { size: 7.5, color: C.muted });
+    // vollständig, bei Bedarf auf mehrere Zeilen umbrochen
+    const dl = wrapText(pdfSafe(opts.notes?.get(d.day)), font, 7.5, W - M - X.date).filter(Boolean);
+    const nh = dl.length * 10 + (dl.length ? 1 : 0);
+    y -= rowH + nh;
+    const by = y + nh;
+    dl.forEach((line, k) => text(line, X.date, y + 5 + (dl.length - 1 - k) * 10, { size: 7.5, color: C.muted }));
     const has = !!d.in;
     const weekend = i >= 5;
     if (weekend && !has) {
@@ -96,7 +98,7 @@ export async function buildWeekPdf(w, saldo, logo = null, opts = {}) {
       continue;
     }
     // Zahlen immer an derselben Kante (X - 5) rechtsbündig; * bzw. ¹ stehen dahinter -> Spalten bleiben bündig
-    const mark = (x, on) => { if (on) { anyManual = true; text('*', x - 4, by + 8); } };
+    const mark = () => {};   // Korrektur-Sterne werden nicht mehr angezeigt
     text(t.days[i], X.day, by + 8);
     text(fmtDate(d.day), X.date, by + 8, { color: C.muted });
     if (has) {

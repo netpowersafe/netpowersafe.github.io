@@ -24,17 +24,19 @@ async function setup(title, logo, t) {
   const page = doc.addPage([W, H]);
   const font = await doc.embedFont(StandardFonts.Helvetica);
   const bold = await doc.embedFont(StandardFonts.HelveticaBold);
+  // ctx.page kann wechseln (mehrseitige Monatsübersicht), daher immer über ctx zeichnen
   const text = (s, x, y, { f = font, size = 9, color = C.text, align = 'left' } = {}) => {
     const tw = f.widthOfTextAtSize(s, size);
-    page.drawText(s, { x: align === 'right' ? x - tw : x, y, size, font: f, color });
+    ctx.page.drawText(s, { x: align === 'right' ? x - tw : x, y, size, font: f, color });
   };
   const hline = (y, t = 0.5, color = C.line) =>
-    page.drawLine({ start: { x: M, y }, end: { x: W - M, y }, thickness: t, color });
+    ctx.page.drawLine({ start: { x: M, y }, end: { x: W - M, y }, thickness: t, color });
   let img = null;
   if (logo) {
     try { img = (logo[0] === 0x89 && logo[1] === 0x50) ? await doc.embedPng(logo) : await doc.embedJpg(logo); } catch { img = null; }
   }
-  return { doc, page, W, H, M, font, bold, text, hline, img, t };
+  const ctx = { doc, page, W, H, M, font, bold, text, hline, img, t };
+  return ctx;
 }
 
 function header(ctx, kicker, big, sub) {
@@ -76,6 +78,11 @@ function footer(ctx, notes, yNotes) {
   const { M, W, text, hline, t, font } = ctx;
   let y = yNotes;
   for (const n of notes) for (const line of wrapText(n, font, 7.5, W - 2 * M)) { text(line, M, y, { size: 7.5, color: C.muted }); y -= 11; }
+  pageFooter(ctx);
+}
+
+function pageFooter(ctx) {
+  const { M, W, text, hline, t } = ctx;
   hline(M - 6, 0.4);
   text(`${CONFIG.employee} · ${CONFIG.company}`, M, M - 19, { size: 7.5, color: C.faint });
   text(t.created(t.today()), W - M, M - 19, { size: 7.5, color: C.faint, align: 'right' });
@@ -99,16 +106,40 @@ export async function buildMonthPdf(ym, st, saldo, logo = null, opts = {}) {
 
   y -= 20;
   const X = { day: M, date: M + 24, kw: M + 92, in: M + 160, out: M + 205, pause: M + 252, total: M + 300, note: M + 318 };
-  for (const [h, x, a] of [[t.day, X.day], [t.date, X.date], [t.week, X.kw], [t.in, X.in, 'right'], [t.out, X.out, 'right'],
-    [t.pause, X.pause, 'right'], [t.total, X.total, 'right'], [t.note, X.note]]) text(h.toUpperCase(), a === 'right' && x !== X.total ? x - 4 : x, y, { size: 6.5, f: bold, color: C.muted, align: a });
-  y -= 7;
-  hline(y, 0.8, C.faint);
+  const tableHead = () => {
+    for (const [h, x, a] of [[t.day, X.day], [t.date, X.date], [t.week, X.kw], [t.in, X.in, 'right'], [t.out, X.out, 'right'],
+      [t.pause, X.pause, 'right'], [t.total, X.total, 'right'], [t.note, X.note]]) text(h.toUpperCase(), a === 'right' && x !== X.total ? x - 4 : x, y, { size: 6.5, f: bold, color: C.muted, align: a });
+    y -= 7;
+    hline(y, 0.8, C.faint);
+  };
+  tableHead();
 
-  // Zeilenhöhe so wählen, dass Zusammenfassung + 4 Fussnoten sicher über der Fusszeile Platz haben
+  // Bemerkungen: Kurzes (Feiertag, Zuschlag, Nacht) in der Spalte; die Tagesnotiz vollständig,
+  // passt sie nicht mehr in die Spalte, umbrochen in eigenen Zeilen unter dem Tag (über die ganze Breite ab Datum)
+  const noteW = W - M - X.note, lineH = 8.5;
+  const rows = st.days.map((d) => {
+    const dn = pdfSafe(opts.notes?.get(d.day));
+    const short = [t.label(d.label), d.bonus ? t.bonusNote(fmtMin(d.bonus)) : null, d.nightMin ? t.nightNote(fmtMin(d.nightMin)) : null].filter(Boolean).join(' · ');
+    const all = [short, dn].filter(Boolean).join(' · ');
+    if (!dn || ctx.font.widthOfTextAtSize(all, 8) <= noteW) return { d, col: all, extra: [] };
+    return { d, col: short, extra: wrapText(dn, ctx.font, 7.5, W - M - X.date) };
+  });
+  const extraH = rows.reduce((a, r) => a + r.extra.length * lineH, 0);
+
+  // Zeilenhöhe so wählen, dass Zusammenfassung + 4 Fussnoten sicher über der Fusszeile Platz haben.
+  // Reicht der Platz wegen langer Notizen nicht, geht die Tabelle auf einer weiteren Seite weiter.
   const reserve = 24 + 54 + 20 + 4 * 11 + 14 + M;
-  const rowH = Math.min(16.2, (y - reserve) / st.days.length);
+  const rowH = Math.max(12, Math.min(16.2, (y - reserve - extraH) / st.days.length));
+  const newPage = () => {
+    pageFooter(ctx);
+    ctx.page = ctx.doc.addPage([W, ctx.H]);
+    y = ctx.H - M - 10;
+    tableHead();
+  };
   let manual = false;
-  for (const d of st.days) {
+  for (const { d, col: notes, extra } of rows) {
+    const h = rowH + extra.length * lineH;
+    if (y - h < M + 6) newPage();
     y -= rowH;
     const wd = weekday(d.day);
     const has = !!d.in;
@@ -119,19 +150,19 @@ export async function buildMonthPdf(ym, st, saldo, logo = null, opts = {}) {
     if (wd === 0) text(String(isoWeek(d.day).week), X.kw, y + 5, { color: C.muted, size: 8 });
     if (has) {
       // Zahlen bündig an X - 4, Stern dahinter
-      const st_ = (x, b) => { if (b) { manual = true; text('*', x - 3.5, y + 5, { color: col }); } };
+      const st_ = () => {};   // Korrektur-Sterne werden nicht mehr angezeigt
       text(hhmm(d.in), X.in - 4, y + 5, { align: 'right', color: col }); st_(X.in, d.manualIn);
       text(d.out ? hhmm(d.out) : '–', X.out - 4, y + 5, { align: 'right', color: col }); if (d.out) st_(X.out, d.manualOut);
       if (d.overnight) text(t.nextDay, X.out + 2, y + 8, { size: 5.5, color: C.muted });
       text(fmtMin(d.pause), X.pause - 4, y + 5, { align: 'right', color: C.muted });
     }
     if (d.counted && d.done && (d.dayTotal || d.soll)) text(fmtMin(d.dayTotal), X.total, y + 5, { align: 'right', f: bold, color: col });
-    const dn = pdfSafe(opts.notes?.get(d.day));   // Tagesnotiz, gekürzt auf die Spaltenbreite
-    const notes = [t.label(d.label), d.bonus ? t.bonusNote(fmtMin(d.bonus)) : null, d.nightMin ? t.nightNote(fmtMin(d.nightMin)) : null, dn || null].filter(Boolean).join(' · ');
-    if (notes) text(fitText(notes, ctx.font, 8, W - M - X.note), X.note, y + 5, { size: 8, color: C.muted });
+    if (notes) text(fitText(notes, ctx.font, 8, noteW), X.note, y + 5, { size: 8, color: C.muted });
+    for (const line of extra) { y -= lineH; text(line, X.date, y + 6, { size: 7.5, color: C.muted }); }
     if (wd === 6) hline(y, 0.5, C.line);
   }
 
+  if (y - (24 + 54 + 20 + 4 * 11) < M + 6) { pageFooter(ctx); ctx.page = ctx.doc.addPage([W, ctx.H]); y = ctx.H - M; }
   y -= 24 + 54;
   band(ctx, y, [[t.soll, fmtMin(st.soll)], [t.ist, fmtMin(st.ist)], [t.diff, fmtMin(st.diff, true), signed(st.diff)],
     [t.saldo, fmtMin(saldo, true), signed(saldo)]]);
