@@ -967,3 +967,11 @@ html[data-ui="nps"] .bandhead .seg.lg-seg { margin-bottom: 0; }
 .lg-pl.on { border: 2px solid var(--accent); }
 .lg-plh { margin: 14px 4px 8px; font-size: 17px; }
 @media (min-width: 700px) { .lg-pl { min-height: 76px; } .lg-pl b { font-size: 20px; } }
+
+/* Rotes Band: auf allen Seiten gleich hoch (Inhalt mittig), Umschalter liegen unter dem Band wie die erste Karte */
+html[data-ui="nps"] .bandhead { box-sizing: border-box; min-height: 120px; display: flex; flex-direction: column; justify-content: center; }
+html[data-ui="nps"] .bandhead > .weeknav { width: 100%; }
+@media (min-width: 700px) { html[data-ui="nps"] .bandhead { min-height: 144px; } }
+html[data-ui="nps"] .band-seg { background: var(--card); border: 0; box-shadow: 0 1px 2px rgba(0,0,0,.06), 0 4px 14px rgba(0,0,0,.08); margin: 0 auto 12px; }
+html[data-ui="nps"] .band-seg .ind, html[data-ui="nps"][data-theme] .band-seg .ind { background: var(--band); background-clip: padding-box; border: 3px solid transparent; border-radius: 12px; }
+html[data-ui="nps"] .band-seg button.on { color: #fff; }

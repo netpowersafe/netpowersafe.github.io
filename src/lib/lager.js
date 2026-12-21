@@ -124,8 +124,8 @@ export function viewLager() {
     <div class="r"><b class="${m.delta < 0 ? 'neg' : 'pos'}">${qtyTxt(m.delta)}</b><small>${t.stock} ${m.stock_after}</small></div></li>`;
   const nAct = (LS.articles || []).filter((x) => x.active).length;
   const vt = (v, l) => `<button type="button" class="${LS.view === v ? 'on' : ''}" data-act="lgview" data-v="${v}">${l}</button>`;
-  const head = `<div class="bandhead"><div class="greet lg-greet"><h2>${t.tab}</h2><p>${t.count(nAct)}</p></div>
-    <div class="seg seg3 lg-seg" data-seg="lager"><span class="ind"></span>${vt('stock', t.vStock)}${vt('places', t.vPlaces)}${vt('moves', t.vMoves)}</div></div>`;
+  const head = `<div class="bandhead"><div class="greet lg-greet"><h2>${t.tab}</h2><p>${t.count(nAct)}</p></div></div>
+    <div class="seg seg3 lg-seg band-seg" data-seg="lager"><span class="ind"></span>${vt('stock', t.vStock)}${vt('places', t.vPlaces)}${vt('moves', t.vMoves)}</div>`;
   const row = (x) => {
     const low = x.active && x.min_stock > 0 && x.stock <= x.min_stock;
     return `<li data-act="lgopen" data-id="${x.id}" class="${x.active ? '' : 'off'}">

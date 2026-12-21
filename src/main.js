@@ -595,7 +595,7 @@ function viewWeek() {
 function viewArchive() {
   const L = T();
   const tab = (v, l) => `<button type="button" class="${S.archTab === v ? 'on' : ''}" data-act="arch" data-v="${v}">${l}</button>`;
-  const tabs = `<div class="bandhead"><div class="greet lg-greet"><h2>${L.tabArchive}</h2></div><div class="seg seg4" data-seg="arch"><span class="ind"></span>${tab('weeks', L.archWeeks)}${tab('months', L.archMonths)}${tab('years', L.archYears)}${tab('stats', L.archStats)}</div></div>`;
+  const tabs = `<div class="bandhead"><div class="greet lg-greet"><h2>${L.tabArchive}</h2></div></div><div class="seg seg4 band-seg" data-seg="arch"><span class="ind"></span>${tab('weeks', L.archWeeks)}${tab('months', L.archMonths)}${tab('years', L.archYears)}${tab('stats', L.archStats)}</div>`;
   if (S.archTab === 'months' || S.archTab === 'years') return tabs + viewPeriods(L);
   if (S.archTab === 'stats') return tabs + viewStats(L);
   if (!S.reports.length) return tabs + `<section class="card"><p>${L.archiveEmpty}</p></section>`;
