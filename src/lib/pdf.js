@@ -2,10 +2,9 @@
 import { PDFDocument, StandardFonts, rgb } from 'pdf-lib';
 import { CONFIG } from '../config.js';
 import { hhmm, fmtDate, fmtMin } from './time.js';
+import { bonusLine } from './bonus-text.js';
 import { pdfText, pdfSafe, fitText, wrapText } from './pdf-i18n.js';
 
-// Zuschlag/Nacht nicht mitten im Ausdruck umbrechen
-const nb = (s) => s.replace(/ /g, '\u00a0');
 const C = {
   text: rgb(0.11, 0.12, 0.14),
   muted: rgb(0.27, 0.29, 0.32),   // dunkler, damit es gedruckt gut lesbar ist
@@ -86,10 +85,13 @@ export async function buildWeekPdf(w, saldo, logo = null, opts = {}) {
   const rowH = 32, nSize = 8, nLead = 9.2, noteW = W - M - X.note;
   let anyManual = false, anyAuto = false;
   for (const [i, d] of w.days.entries()) {
-    const all = [t.label(d.label), pdfSafe(opts.notes?.get(d.day)), d.bonus ? nb(t.bonusNote(fmtMin(d.bonus))) : null,
-      d.nightMin ? nb(t.nightNote(fmtMin(d.nightMin))) : null, d.incomplete ? t.missingOut : null].filter(Boolean).join(' · ');
+    // Notiz (umbrochen), darunter die Gutschrift immer als eigene Zeile
+    const all = [t.label(d.label), pdfSafe(opts.notes?.get(d.day)), d.incomplete ? t.missingOut : null].filter(Boolean).join(' · ');
+    const bl = bonusLine(d, opts.lang);
     let lines = all ? wrapText(all, font, nSize, noteW) : [];
-    if (lines.length > 3) lines = [lines[0], lines[1], fitText(lines.slice(2).join(' '), font, nSize, noteW)];
+    const room = bl ? 2 : 3;
+    if (lines.length > room) lines = [...lines.slice(0, room - 1), fitText(lines.slice(room - 1).join(' '), font, nSize, noteW)];
+    if (bl) lines.push(fitText(bl, font, nSize, noteW));
     const by = y - rowH / 2 - 3.5;   // Grundlinie, vertikal zentriert
     y -= rowH;
     const has = !!d.in;

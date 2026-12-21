@@ -1,4 +1,5 @@
 import { createClient } from '@supabase/supabase-js';
+import { bonusParts } from './lib/bonus-text.js';
 import './style.css';
 import { CONFIG } from './config.js';
 import {
@@ -561,7 +562,7 @@ function viewWeek() {
       <td>${has ? hhmm(d.in) + mark(d.manualIn) : ''}</td>
       <td>${has ? (d.out ? hhmm(d.out) + mark(d.manualOut) : (d.open ? '…' : '<b class="neg">?</b>')) : ''}</td>
       <td>${has ? fmtMin(d.pause) + mark(d.manualPause) : ''}</td>
-      <td class="r"><b>${d.dayTotal ? fmtMin(d.dayTotal) : (d.soll ? '0:00' : '')}</b>${d.label ? `<div class="tag">${esc(label(d.label))}</div>` : ''}${d.bonus ? `<div class="tag">${L.bonusTag(fmtMin(d.bonus))}${d.nightMin ? ` · ${L.nightTag}` : ''}</div>` : ''}</td>
+      <td class="r"><b>${d.dayTotal ? fmtMin(d.dayTotal) : (d.soll ? '0:00' : '')}</b>${d.label ? `<div class="tag">${esc(label(d.label))}</div>` : ''}${d.bonus ? (() => { const b = bonusParts(d, prefs.lang); return `<div class="tag">${esc(b.head)}</div>${b.why ? `<div class="tag why">${esc(b.why)}</div>` : ''}`; })() : ''}</td>
     </tr>${S.notes.get(d.day) ? `<tr class="${cls} noterow" data-act="edit" data-day="${d.day}"><td colspan="5"><div class="dnote">${esc(S.notes.get(d.day))}</div></td></tr>` : ''}`;
   }).join('');
   const done = addDays(m, 6) < today;

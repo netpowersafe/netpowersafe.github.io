@@ -2,10 +2,9 @@
 import { PDFDocument, StandardFonts, rgb } from 'pdf-lib';
 import { CONFIG } from '../config.js';
 import { hhmm, fmtDate, fmtMin, isoWeek, weekday } from './time.js';
+import { bonusLine } from './bonus-text.js';
 import { pdfText, pdfSafe, fitText, wrapText } from './pdf-i18n.js';
 
-// Zuschlag/Nacht nicht mitten im Ausdruck umbrechen
-const nb = (s) => s.replace(/ /g, '\u00a0');
 const C = {
   text: rgb(0.11, 0.12, 0.14),
   muted: rgb(0.27, 0.29, 0.32),   // dunkler, damit es gedruckt gut lesbar ist
@@ -121,7 +120,7 @@ export async function buildMonthPdf(ym, st, saldo, logo = null, opts = {}) {
   const noteW = W - M - X.note, nSize = 7, nLead = 7.6;
   const rows = st.days.map((d) => {
     const all = [t.label(d.label), pdfSafe(opts.notes?.get(d.day)),
-      d.bonus ? nb(t.bonusNote(fmtMin(d.bonus))) : null, d.nightMin ? nb(t.nightNote(fmtMin(d.nightMin))) : null].filter(Boolean).join(' · ');
+      bonusLine(d, opts.lang)].filter(Boolean).join(' · ');
     let lines = all ? wrapText(all, ctx.font, nSize, noteW) : [];
     if (lines.length > 2) lines = [lines[0], fitText(lines.slice(1).join(' '), ctx.font, nSize, noteW)];
     return { d, lines, extra: 0 };

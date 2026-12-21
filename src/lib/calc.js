@@ -186,7 +186,7 @@ export function dayRecord(day, byDay, absences, now = new Date()) {
   const bonus = sc.bonus;
   const rate = s.total ? bonus / s.total : 0;
   const total = counted ? s.total + t.credit + bonus : 0;
-  return { day, ...s, ...t, counted, rate, bonus, nightMin: sc.nightMin, dayTotal: counted ? total : s.total };
+  return { day, ...s, ...t, counted, rate, bonus, nightMin: sc.nightMin, saturdayMin: sc.saturdayMin, sundayMin: sc.sundayMin, dayTotal: counted ? total : s.total };
 }
 
 /** Ist ein Tag "abgeschlossen" (zählt für Stand-heute-Werte)? */
