@@ -105,7 +105,7 @@ export async function buildMonthPdf(ym, st, saldo, logo = null, opts = {}) {
   let y = header(ctx, t.monthSheet.toUpperCase(), name, `${fmtDate(st.from)} – ${fmtDate(st.to)}${st.partial ? ` · ${t.asOfToday}` : ''}`);
 
   y -= 20;
-  const X = { day: M, date: M + 24, kw: M + 92, in: M + 160, out: M + 205, pause: M + 252, total: M + 300, note: M + 318 };
+  const X = { day: M, date: M + 22, kw: M + 80, in: M + 130, out: M + 172, pause: M + 212, total: M + 250, note: M + 266 };
   const tableHead = () => {
     for (const [h, x, a] of [[t.day, X.day], [t.date, X.date], [t.week, X.kw], [t.in, X.in, 'right'], [t.out, X.out, 'right'],
       [t.pause, X.pause, 'right'], [t.total, X.total, 'right'], [t.note, X.note]]) text(h.toUpperCase(), a === 'right' && x !== X.total ? x - 4 : x, y, { size: 6.5, f: bold, color: C.muted, align: a });
@@ -114,22 +114,21 @@ export async function buildMonthPdf(ym, st, saldo, logo = null, opts = {}) {
   };
   tableHead();
 
-  // Bemerkungen: Kurzes (Feiertag, Zuschlag, Nacht) in der Spalte; die Tagesnotiz vollständig,
-  // passt sie nicht mehr in die Spalte, umbrochen in eigenen Zeilen unter dem Tag (über die ganze Breite ab Datum)
-  const noteW = W - M - X.note, lineH = 8.5;
+  // Bemerkung: Tagesnotiz (und Feiertag usw.) vollständig in der Spalte, bei Bedarf mehrzeilig;
+  // Zuschlag/Nacht als kleine Zusatzzeile darunter. Alle Spalten oben bündig.
+  const noteW = W - M - X.note, lineH = 9.5, subH = 8.5;
   const rows = st.days.map((d) => {
-    const dn = pdfSafe(opts.notes?.get(d.day));
-    const short = [t.label(d.label), d.bonus ? t.bonusNote(fmtMin(d.bonus)) : null, d.nightMin ? t.nightNote(fmtMin(d.nightMin)) : null].filter(Boolean).join(' · ');
-    const all = [short, dn].filter(Boolean).join(' · ');
-    if (!dn || ctx.font.widthOfTextAtSize(all, 8) <= noteW) return { d, col: all, extra: [] };
-    return { d, col: short, extra: wrapText(dn, ctx.font, 7.5, W - M - X.date) };
+    const main = [t.label(d.label), pdfSafe(opts.notes?.get(d.day))].filter(Boolean).join(' · ');
+    const sub = [d.bonus ? t.bonusNote(fmtMin(d.bonus)) : null, d.nightMin ? t.nightNote(fmtMin(d.nightMin)) : null].filter(Boolean).join(' · ');
+    const lines = main ? wrapText(main, ctx.font, 8, noteW) : [];
+    return { d, lines, sub, extra: Math.max(0, lines.length - 1) * lineH + (sub ? subH : 0) };
   });
-  const extraH = rows.reduce((a, r) => a + r.extra.length * lineH, 0);
+  const extraH = rows.reduce((a, r) => a + r.extra, 0);
 
   // Zeilenhöhe so wählen, dass Zusammenfassung + 4 Fussnoten sicher über der Fusszeile Platz haben.
-  // Reicht der Platz wegen langer Notizen nicht, geht die Tabelle auf einer weiteren Seite weiter.
+  // Reicht der Platz nicht, geht die Tabelle auf einer weiteren Seite weiter.
   const reserve = 24 + 54 + 20 + 4 * 11 + 14 + M;
-  const rowH = Math.max(12, Math.min(16.2, (y - reserve - extraH) / st.days.length));
+  const rowH = Math.max(13, Math.min(16.2, (y - reserve - extraH) / st.days.length));
   const newPage = () => {
     pageFooter(ctx);
     ctx.page = ctx.doc.addPage([W, ctx.H]);
@@ -137,29 +136,30 @@ export async function buildMonthPdf(ym, st, saldo, logo = null, opts = {}) {
     tableHead();
   };
   let manual = false;
-  for (const { d, col: notes, extra } of rows) {
-    const h = rowH + extra.length * lineH;
+  for (const { d, lines, sub, extra } of rows) {
+    const h = rowH + extra;
     if (y - h < M + 6) newPage();
-    y -= rowH;
+    const base = y - rowH + 4.5;   // Grundlinie der ersten Zeile
     const wd = weekday(d.day);
     const has = !!d.in;
     const quiet = (wd >= 5 && !has) || !d.counted || (!d.done && !has);
     const col = quiet ? C.faint : C.text;
-    text(t.daysShort[wd], X.day, y + 5, { color: col });
-    text(fmtDate(d.day), X.date, y + 5, { color: quiet ? C.faint : C.muted });
-    if (wd === 0) text(String(isoWeek(d.day).week), X.kw, y + 5, { color: C.muted, size: 8 });
+    text(t.daysShort[wd], X.day, base, { color: col });
+    text(fmtDate(d.day), X.date, base, { color: quiet ? C.faint : C.muted });
+    if (wd === 0) text(String(isoWeek(d.day).week), X.kw, base, { color: C.muted, size: 8 });
     if (has) {
-      // Zahlen bündig an X - 4, Stern dahinter
       const st_ = () => {};   // Korrektur-Sterne werden nicht mehr angezeigt
-      text(hhmm(d.in), X.in - 4, y + 5, { align: 'right', color: col }); st_(X.in, d.manualIn);
-      text(d.out ? hhmm(d.out) : '–', X.out - 4, y + 5, { align: 'right', color: col }); if (d.out) st_(X.out, d.manualOut);
-      if (d.overnight) text(t.nextDay, X.out + 2, y + 8, { size: 5.5, color: C.muted });
-      text(fmtMin(d.pause), X.pause - 4, y + 5, { align: 'right', color: C.muted });
+      text(hhmm(d.in), X.in - 4, base, { align: 'right', color: col }); st_(X.in, d.manualIn);
+      text(d.out ? hhmm(d.out) : '–', X.out - 4, base, { align: 'right', color: col }); if (d.out) st_(X.out, d.manualOut);
+      if (d.overnight) text(t.nextDay, X.out + 2, base + 3, { size: 5.5, color: C.muted });
+      text(fmtMin(d.pause), X.pause - 4, base, { align: 'right', color: C.muted });
     }
-    if (d.counted && d.done && (d.dayTotal || d.soll)) text(fmtMin(d.dayTotal), X.total, y + 5, { align: 'right', f: bold, color: col });
-    if (notes) text(fitText(notes, ctx.font, 8, noteW), X.note, y + 5, { size: 8, color: C.muted });
-    for (const line of extra) { y -= lineH; text(line, X.date, y + 6, { size: 7.5, color: C.muted }); }
+    if (d.counted && d.done && (d.dayTotal || d.soll)) text(fmtMin(d.dayTotal), X.total, base, { align: 'right', f: bold, color: col });
+    lines.forEach((line, k) => text(line, X.note, base - k * lineH, { size: 8, color: quiet ? C.faint : C.muted }));
+    if (sub) text(sub, X.note, base - Math.max(0, lines.length - 1) * lineH - subH, { size: 6.5, color: C.faint });
+    y -= h;
     if (wd === 6) hline(y, 0.5, C.line);
+    else if (d.day !== st.to) hline(y, 0.2, C.band);
   }
 
   if (y - (24 + 54 + 20 + 4 * 11) < M + 6) { pageFooter(ctx); ctx.page = ctx.doc.addPage([W, ctx.H]); y = ctx.H - M; }

@@ -73,50 +73,48 @@ export async function buildWeekPdf(w, saldo, logo = null, opts = {}) {
 
   // ---- Tabelle ----
   y -= 26;
-  const X = { day: M, date: M + 78, in: M + 190, out: M + 240, pause: M + 296, total: M + 350, note: M + 370 };
+  const X = { day: M, date: M + 66, in: M + 160, out: M + 206, pause: M + 254, total: M + 300, note: M + 320 };
   const head = [[t.day, X.day, 'left'], [t.date, X.date, 'left'], [t.in, X.in, 'right'], [t.out, X.out, 'right'],
     [t.pause, X.pause, 'right'], [t.total, X.total, 'right'], [t.note, X.note, 'left']];
   for (const [h, x, a] of head) text(h.toUpperCase(), a === 'right' && x !== X.total ? x - 5 : x, y, { size: 7, f: bold, color: C.muted, align: a });
   y -= 10;
   hline(y, 0.8, C.faint);
 
-  const rowH = 24;
+  const rowH = 24, lineH = 11, noteW = W - M - X.note;
   let anyManual = false, anyAuto = false;
   for (const [i, d] of w.days.entries()) {
-    // Tagesnotiz: eigene kleine Zeile unter dem Tag
-    // vollständig, bei Bedarf auf mehrere Zeilen umbrochen
-    const dl = wrapText(pdfSafe(opts.notes?.get(d.day)), font, 7.5, W - M - X.date).filter(Boolean);
-    const nh = dl.length * 10 + (dl.length ? 1 : 0);
-    y -= rowH + nh;
-    const by = y + nh;
-    dl.forEach((line, k) => text(line, X.date, y + 5 + (dl.length - 1 - k) * 10, { size: 7.5, color: C.muted }));
+    // Bemerkung vollständig in der Spalte (mehrzeilig), Zuschlag/Nacht als kleine Zeile darunter; alles oben bündig
+    const main = [t.label(d.label), pdfSafe(opts.notes?.get(d.day)), d.incomplete ? t.missingOut : null].filter(Boolean).join(' · ');
+    const sub = [d.bonus ? t.bonusNote(fmtMin(d.bonus)) : null, d.nightMin ? t.nightNote(fmtMin(d.nightMin)) : null].filter(Boolean).join(' · ');
+    const lines = main ? wrapText(main, font, 8.5, noteW) : [];
+    const h = rowH + Math.max(0, lines.length - 1) * lineH + (sub ? 10 : 0);
+    const by = y - 16;   // Grundlinie der ersten Zeile
+    y -= h;
     const has = !!d.in;
     const weekend = i >= 5;
+    lines.forEach((line, k) => text(line, X.note, by - k * lineH, { size: 8.5, color: C.muted }));
+    if (sub) text(sub, X.note, by - Math.max(0, lines.length - 1) * lineH - 10, { size: 7, color: C.faint });
     if (weekend && !has) {
-      text(t.days[i], X.day, by + 8, { color: C.faint });
-      text(fmtDate(d.day), X.date, by + 8, { color: C.faint });
+      text(t.days[i], X.day, by, { color: C.faint });
+      text(fmtDate(d.day), X.date, by, { color: C.faint });
       continue;
     }
-    // Zahlen immer an derselben Kante (X - 5) rechtsbündig; * bzw. ¹ stehen dahinter -> Spalten bleiben bündig
     const mark = () => {};   // Korrektur-Sterne werden nicht mehr angezeigt
-    text(t.days[i], X.day, by + 8);
-    text(fmtDate(d.day), X.date, by + 8, { color: C.muted });
+    text(t.days[i], X.day, by);
+    text(fmtDate(d.day), X.date, by, { color: C.muted });
     if (has) {
-      text(hhmm(d.in), X.in - 5, by + 8, { align: 'right' }); mark(X.in, d.manualIn);
-      text(d.out ? hhmm(d.out) : '–', X.out - 5, by + 8, { align: 'right' }); if (d.out) mark(X.out, d.manualOut);
-      if (d.overnight) text(t.nextDay, X.out + 2, by + 12, { size: 6, color: C.muted });   // Ausstempeln am Folgetag
-      text(fmtMin(d.pause), X.pause - 5, by + 8, { align: 'right', color: C.muted });
+      text(hhmm(d.in), X.in - 5, by, { align: 'right' }); mark(X.in, d.manualIn);
+      text(d.out ? hhmm(d.out) : '–', X.out - 5, by, { align: 'right' }); if (d.out) mark(X.out, d.manualOut);
+      if (d.overnight) text(t.nextDay, X.out + 2, by + 4, { size: 6, color: C.muted });   // Ausstempeln am Folgetag
+      text(fmtMin(d.pause), X.pause - 5, by, { align: 'right', color: C.muted });
       if (d.autoPause) {   // hochgestellte 1 = Fussnote "Pause auf gesetzliches Minimum erhöht"
         anyAuto = true;
-        text('1', X.pause - 4, by + 12, { size: 6, color: C.muted });
+        text('1', X.pause - 4, by + 4, { size: 6, color: C.muted });
       } else mark(X.pause, d.manualPause);
     }
     const future = opts.draft && opts.today && d.day > opts.today;
     const tot = future ? '' : d.dayTotal ? fmtMin(d.dayTotal) : (d.soll ? '0:00' : '');
-    text(tot, X.total, by + 8, { align: 'right', f: bold });
-    const notes = [t.label(d.label), d.bonus ? t.bonusNote(fmtMin(d.bonus)) : null, d.nightMin ? t.nightNote(fmtMin(d.nightMin)) : null,
-      d.incomplete ? t.missingOut : null].filter(Boolean).join(' · ');
-    if (notes) text(notes, X.note, by + 8, { size: 8.5, color: C.muted });
+    text(tot, X.total, by, { align: 'right', f: bold });
     hline(y, 0.4);
   }
 
