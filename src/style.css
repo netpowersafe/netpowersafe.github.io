@@ -102,7 +102,6 @@ table.week { width: 100%; border-collapse: collapse; font-variant-numeric: tabul
 .week small { color: var(--muted); }
 .r { text-align: right !important; }
 .tag { font-size: 11px; color: var(--accent); font-weight: 600; }
-.tag.why { font-weight: 400; color: var(--muted, #8a8f98); font-size: 10.5px; white-space: nowrap; }
 sup { color: var(--pause); }
 .stats { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .stats > div { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 12px; }

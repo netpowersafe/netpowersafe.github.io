@@ -2,7 +2,6 @@
 import { PDFDocument, StandardFonts, rgb } from 'pdf-lib';
 import { CONFIG } from '../config.js';
 import { hhmm, fmtDate, fmtMin } from './time.js';
-import { bonusLine } from './bonus-text.js';
 import { pdfText, pdfSafe, fitText, wrapText } from './pdf-i18n.js';
 
 const C = {
@@ -74,10 +73,10 @@ export async function buildWeekPdf(w, saldo, logo = null, opts = {}) {
 
   // ---- Tabelle ----
   y -= 26;
-  const X = { day: M, date: M + 62, in: M + 156, out: M + 196, pause: M + 236, total: M + 274, note: M + 292 };
+  const X = { day: M, date: M + 58, in: M + 148, out: M + 184, pause: M + 218, worked: M + 266, bonus: M + 298, total: M + 332, note: M + 348 };
   const head = [[t.day, X.day, 'left'], [t.date, X.date, 'left'], [t.in, X.in, 'right'], [t.out, X.out, 'right'],
-    [t.pause, X.pause, 'right'], [t.total, X.total, 'right'], [t.note, X.note, 'left']];
-  for (const [h, x, a] of head) text(h.toUpperCase(), a === 'right' && x !== X.total ? x - 5 : x, y, { size: 7, f: bold, color: C.muted, align: a });
+    [t.pause, X.pause, 'right'], [t.worked, X.worked, 'right'], [t.bonusCol, X.bonus, 'right'], [t.total, X.total, 'right'], [t.note, X.note, 'left']];
+  for (const [h, x, a] of head) text(h.toUpperCase(), a === 'right' && ![X.total, X.worked, X.bonus].includes(x) ? x - 5 : x, y, { size: 7, f: bold, color: C.muted, align: a });
   y -= 10;
   hline(y, 0.8, C.faint);
 
@@ -85,13 +84,9 @@ export async function buildWeekPdf(w, saldo, logo = null, opts = {}) {
   const rowH = 32, nSize = 8, nLead = 9.2, noteW = W - M - X.note;
   let anyManual = false, anyAuto = false;
   for (const [i, d] of w.days.entries()) {
-    // Notiz (umbrochen), darunter die Gutschrift immer als eigene Zeile
     const all = [t.label(d.label), pdfSafe(opts.notes?.get(d.day)), d.incomplete ? t.missingOut : null].filter(Boolean).join(' · ');
-    const bl = bonusLine(d, opts.lang);
     let lines = all ? wrapText(all, font, nSize, noteW) : [];
-    const room = bl ? 2 : 3;
-    if (lines.length > room) lines = [...lines.slice(0, room - 1), fitText(lines.slice(room - 1).join(' '), font, nSize, noteW)];
-    if (bl) lines.push(fitText(bl, font, nSize, noteW));
+    if (lines.length > 3) lines = [lines[0], lines[1], fitText(lines.slice(2).join(' '), font, nSize, noteW)];
     const by = y - rowH / 2 - 3.5;   // Grundlinie, vertikal zentriert
     y -= rowH;
     const has = !!d.in;
@@ -118,6 +113,8 @@ export async function buildWeekPdf(w, saldo, logo = null, opts = {}) {
     }
     const future = opts.draft && opts.today && d.day > opts.today;
     const tot = future ? '' : d.dayTotal ? fmtMin(d.dayTotal) : (d.soll ? '0:00' : '');
+    if (has && !future && !d.open) text(fmtMin(d.total), X.worked, by, { align: 'right' });
+    if (d.bonus && !future) text(`+${fmtMin(d.bonus)}`, X.bonus, by, { align: 'right' });
     text(tot, X.total, by, { align: 'right', f: bold });
     hline(y, 0.4);
   }

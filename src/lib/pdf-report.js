@@ -2,7 +2,6 @@
 import { PDFDocument, StandardFonts, rgb } from 'pdf-lib';
 import { CONFIG } from '../config.js';
 import { hhmm, fmtDate, fmtMin, isoWeek, weekday } from './time.js';
-import { bonusLine } from './bonus-text.js';
 import { pdfText, pdfSafe, fitText, wrapText } from './pdf-i18n.js';
 
 const C = {
@@ -106,10 +105,10 @@ export async function buildMonthPdf(ym, st, saldo, logo = null, opts = {}) {
   let y = header(ctx, t.monthSheet.toUpperCase(), name, `${fmtDate(st.from)} – ${fmtDate(st.to)}${st.partial ? ` · ${t.asOfToday}` : ''}`);
 
   y -= 20;
-  const X = { day: M, date: M + 22, kw: M + 60, in: M + 104, out: M + 142, pause: M + 178, total: M + 216, note: M + 232 };   // Datum ohne Jahr (steht im Kopf)
+  const X = { day: M, date: M + 22, kw: M + 56, in: M + 96, out: M + 130, pause: M + 164, worked: M + 212, bonus: M + 246, total: M + 278, note: M + 292 };   // Datum ohne Jahr (steht im Kopf)
   const tableHead = () => {
     for (const [h, x, a] of [[t.day, X.day], [t.date, X.date], [t.week, X.kw], [t.in, X.in, 'right'], [t.out, X.out, 'right'],
-      [t.pause, X.pause, 'right'], [t.total, X.total, 'right'], [t.note, X.note]]) text(h.toUpperCase(), a === 'right' && x !== X.total ? x - 4 : x, y, { size: 6.5, f: bold, color: C.muted, align: a });
+      [t.pause, X.pause, 'right'], [t.worked, X.worked, 'right'], [t.bonusCol, X.bonus, 'right'], [t.total, X.total, 'right'], [t.note, X.note]]) text(h.toUpperCase(), a === 'right' && ![X.total, X.worked, X.bonus].includes(x) ? x - 4 : x, y, { size: 6.5, f: bold, color: C.muted, align: a });
     y -= 7;
     hline(y, 0.8, C.faint);
   };
@@ -119,8 +118,7 @@ export async function buildMonthPdf(ym, st, saldo, logo = null, opts = {}) {
   // in einheitlicher kleiner Schrift auf höchstens zwei Zeilen, vertikal zur Zeile zentriert.
   const noteW = W - M - X.note, nSize = 7, nLead = 7.6;
   const rows = st.days.map((d) => {
-    const all = [t.label(d.label), pdfSafe(opts.notes?.get(d.day)),
-      bonusLine(d, opts.lang)].filter(Boolean).join(' · ');
+    const all = [t.label(d.label), pdfSafe(opts.notes?.get(d.day))].filter(Boolean).join(' · ');
     let lines = all ? wrapText(all, ctx.font, nSize, noteW) : [];
     if (lines.length > 2) lines = [lines[0], fitText(lines.slice(1).join(' '), ctx.font, nSize, noteW)];
     return { d, lines, extra: 0 };
@@ -154,6 +152,8 @@ export async function buildMonthPdf(ym, st, saldo, logo = null, opts = {}) {
       if (d.overnight) text(t.nextDay, X.out + 2, base + 3, { size: 5.5, color: C.muted });
       text(fmtMin(d.pause), X.pause - 4, base, { align: 'right', color: C.muted });
     }
+    if (has && d.done) text(fmtMin(d.total), X.worked, base, { align: 'right', color: col });
+    if (d.bonus) text(`+${fmtMin(d.bonus)}`, X.bonus, base, { align: 'right', color: col });
     if (d.counted && d.done && (d.dayTotal || d.soll)) text(fmtMin(d.dayTotal), X.total, base, { align: 'right', f: bold, color: col });
     const top = base + 0.5 + (lines.length - 1) * nLead / 2;
     lines.forEach((line, k) => text(line, X.note, top - k * nLead, { size: nSize, color: quiet ? C.faint : C.muted }));
@@ -191,7 +191,7 @@ export async function buildYearPdf(year, months, total, saldo, logo = null, opts
   y -= 22;
   const X = { m: M, soll: M + 150, ist: M + 215, diff: M + 285, bonus: M + 350, vac: M + 405, sick: M + 450, saldo: M + 495 };
   for (const [h, x, a] of [[t.month, X.m], [t.soll, X.soll, 'right'], [t.ist, X.ist, 'right'], [t.diff, X.diff, 'right'],
-    [t.bonus, X.bonus, 'right'], [t.vacation, X.vac, 'right'], [t.sick, X.sick, 'right'], [t.saldoShort, X.saldo, 'right']])
+    [t.bonusCol, X.bonus, 'right'], [t.vacation, X.vac, 'right'], [t.sick, X.sick, 'right'], [t.saldoShort, X.saldo, 'right']])
     text(h.toUpperCase(), x, y, { size: 6.5, f: bold, color: C.muted, align: a });
   y -= 8;
   hline(y, 0.8, C.faint);
