@@ -98,7 +98,7 @@ export async function buildWeekPdf(w, saldo, logo = null, opts = {}) {
       text(fmtDate(d.day), X.date, by, { color: C.faint });
       continue;
     }
-    const mark = () => {};   // Korrektur-Sterne werden nicht mehr angezeigt
+    const mark = (x, on) => { if (on) { anyManual = true; text('*', x - 4, by); } };   // * = nachträglich bearbeitet
     text(t.days[i], X.day, by);
     text(fmtDate(d.day), X.date, by, { color: C.muted });
     if (has) {

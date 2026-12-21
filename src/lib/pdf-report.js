@@ -146,7 +146,7 @@ export async function buildMonthPdf(ym, st, saldo, logo = null, opts = {}) {
     text(fmtDate(d.day).slice(0, 6), X.date, base, { color: quiet ? C.faint : C.muted });
     if (wd === 0) text(String(isoWeek(d.day).week), X.kw, base, { color: C.muted, size: 8 });
     if (has) {
-      const st_ = () => {};   // Korrektur-Sterne werden nicht mehr angezeigt
+      const st_ = (x, b) => { if (b) { manual = true; text('*', x - 3.5, base, { color: col }); } };   // * = nachträglich bearbeitet
       text(hhmm(d.in), X.in - 4, base, { align: 'right', color: col }); st_(X.in, d.manualIn);
       text(d.out ? hhmm(d.out) : '–', X.out - 4, base, { align: 'right', color: col }); if (d.out) st_(X.out, d.manualOut);
       if (d.overnight) text(t.nextDay, X.out + 2, base + 3, { size: 5.5, color: C.muted });
