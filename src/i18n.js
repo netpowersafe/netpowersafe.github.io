@@ -1,7 +1,12 @@
 // Sprache (DE/FR) und Theme – pro Gerät gespeichert
 const STORE = 'stempeluhr.prefs';
-// 24.–26. Dezember: Weihnachtsgruss statt Tageszeit-Gruss
-const xmasDay = () => { const d = new Date(); return d.getMonth() === 11 && d.getDate() >= 24 && d.getDate() <= 26; };
+// Festtags-Gruss statt Tageszeit-Gruss (Festtag wird in index.html bestimmt)
+const festGreet = (lang) => {
+  const f = document.documentElement.dataset.fest, d = new Date(), m = d.getMonth() + 1, t = d.getDate();
+  const de = { xmas: m === 12 && t >= 24 ? 'Frohe Weihnachten' : null, newyear: m === 12 ? 'Guten Rutsch' : 'Gutes neues Jahr', easter: 'Frohe Ostern', aug1: m === 8 ? 'Schöne Bundesfeier' : null };
+  const fr = { xmas: m === 12 && t >= 24 ? 'Joyeux Noël' : null, newyear: m === 12 ? 'Bon réveillon' : 'Bonne année', easter: 'Joyeuses Pâques', aug1: m === 8 ? 'Bonne fête nationale' : null };
+  return f ? (lang === 'fr' ? fr : de)[f] || null : null;
+};
 
 const DICT = {
   de: {
@@ -46,7 +51,7 @@ const DICT = {
     clockIn: 'Einstempeln', clockOut: 'Ausstempeln', pause: 'Pause', pauseEnd: 'Pause beenden',
     bioTitle: 'Face ID', bioText: 'App mit Face ID sperren', bioOn: 'Face ID ist aktiv',
     bioUnlock: 'Mit Face ID entsperren', bioPassword: 'Stattdessen mit Passwort anmelden',
-    greet: (h) => (xmasDay() ? 'Frohe Weihnachten' : h < 11 ? 'Guten Morgen' : h < 18 ? 'Guten Tag' : 'Guten Abend'),
+    greet: (h) => (festGreet('de') || (h < 11 ? 'Guten Morgen' : h < 18 ? 'Guten Tag' : 'Guten Abend')),
     endAt: (t) => `Feierabend ab ${t}`, endAfterBreak: (m) => `Nach der Pause noch ${m} bis Feierabend`,
     sollReached: 'Soll für heute erreicht', niceEvening: 'Schönen Feierabend',
     overNow: (m) => `Soll erreicht · +${m} Überzeit`, pauseMissing: (m) => `Pause ${m} fällig`,
@@ -176,7 +181,7 @@ const DICT = {
     clockIn: 'Timbrer l’entrée', clockOut: 'Timbrer la sortie', pause: 'Pause', pauseEnd: 'Fin de pause',
     bioTitle: 'Face ID', bioText: 'Verrouiller l’app avec Face ID', bioOn: 'Face ID activé',
     bioUnlock: 'Déverrouiller avec Face ID', bioPassword: 'Se connecter avec le mot de passe',
-    greet: (h) => (xmasDay() ? 'Joyeux Noël' : h < 18 ? 'Bonjour' : 'Bonsoir'),
+    greet: (h) => (festGreet('fr') || (h < 18 ? 'Bonjour' : 'Bonsoir')),
     endAt: (t) => `Fin de journée à ${t}`, endAfterBreak: (m) => `Après la pause, encore ${m} avant la fin`,
     sollReached: 'Temps du jour atteint', niceEvening: 'Bonne soirée',
     overNow: (m) => `Temps atteint · +${m} heures sup.`, pauseMissing: (m) => `pause ${m} due`,
