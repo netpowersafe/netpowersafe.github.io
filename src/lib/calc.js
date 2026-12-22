@@ -220,7 +220,20 @@ export function rangeStats(from, to, byDay, absences, now = new Date()) {
 }
 
 /** Saldo vom Startdatum bis inkl. `day` (höchstens bis heute) */
+// Saldo-Nullung (Profil saldo_reset): ab diesem Tag (abends) zählt der Saldo wieder ab 0:00.
+// Gestempelte Zeiten bleiben unverändert, es wird nur der Stand an diesem Tag abgezogen.
+const resetOffset = (end, byDay, absences, now) => {
+  const r = CONFIG.saldoReset;
+  return r && end >= r && r >= CONFIG.startDate ? rawSaldoAt(r, byDay, absences, now) : 0;
+};
+
 export function saldoAt(day, byDay, absences, now = new Date()) {
+  const today = dayKey(now);
+  const end = day < today ? day : today;
+  return rawSaldoAt(day, byDay, absences, now) - resetOffset(end, byDay, absences, now);
+}
+
+function rawSaldoAt(day, byDay, absences, now = new Date()) {
   const today = dayKey(now);
   const end = day < today ? day : today;
   if (end < CONFIG.startDate) return 0;
@@ -264,5 +277,6 @@ export function saldoThrough(monday, byDay, absences, now = new Date()) {
     const w = weekStats(m, byDay, absences, now, m === currentMonday ? today : null);
     saldo += m === currentMonday ? w.diffToDate : w.diff;
   }
-  return saldo;
+  const end = addDays(monday, 6) < today ? addDays(monday, 6) : today;
+  return saldo - resetOffset(end, byDay, absences, now);
 }

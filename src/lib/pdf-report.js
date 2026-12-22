@@ -171,6 +171,7 @@ export async function buildMonthPdf(ym, st, saldo, logo = null, opts = {}) {
   notes.push(t.monthSums(st.vacation, st.sick, fmtMin(st.bonus), st.comp));
   notes.push(t.monthRules);
   if (st.partial) notes.push(t.monthPartial);
+  if (CONFIG.saldoReset && CONFIG.saldoReset >= st.from && CONFIG.saldoReset <= st.to) notes.push(t.saldoReset(fmtDate(CONFIG.saldoReset)));
   footer(ctx, notes, y - 20);
   return ctx.doc.save();
 }

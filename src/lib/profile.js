@@ -21,6 +21,7 @@ export function profileConfig(p) {
     employmentStart: p?.employment_start || p?.start_date || today,
     vacationDays: p?.vacation_days != null ? Number(p.vacation_days) : BASE.vacationDays,
     hourlyRate: p?.hourly_rate ? Number(p.hourly_rate) : 0,
+    saldoReset: p?.saldo_reset || null,   // Saldo an diesem Tag (abends) auf 0:00 gesetzt, z. B. Überstunden nach Abmachung kompensiert
   };
 }
 

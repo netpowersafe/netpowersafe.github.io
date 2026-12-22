@@ -141,6 +141,8 @@ export async function buildWeekPdf(w, saldo, logo = null, opts = {}) {
   if (anyManual) notes.push(t.manual);
   if (anyAuto) notes.push(t.autoBreak);
   notes.push(t.weekRules);
+  const wDays = w.days.map((d) => d.day);
+  if (CONFIG.saldoReset && wDays.includes(CONFIG.saldoReset)) notes.push(t.saldoReset(fmtDate(CONFIG.saldoReset)));
   for (const n of notes) {
     if (n.startsWith('¹ ')) { text('1', M, y + 3, { size: 5.5, color: C.muted }); text(n.slice(2), M + 5, y, { size: 7.5, color: C.muted }); }
     else for (const [k, line] of wrapText(n, font, 7.5, W - 2 * M).entries()) { if (k) y -= 10; text(line, M, y, { size: 7.5, color: C.muted }); }

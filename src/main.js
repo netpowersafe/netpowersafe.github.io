@@ -582,7 +582,7 @@ function viewWeek() {
     <div><span>${L.targetWeek}</span><b>${fmtMin(w.soll)}</b></div>
     <div><span>${L.actualWeek}</span><b>${fmtMin(w.ist + w.days.reduce((a, d) => a + (d.open && d.counted ? d.dayTotal : 0), 0))}</b>${w.bonus ? `<small class="sub2">${L.bonus} ${fmtMin(w.bonus)}</small>` : ''}</div>
     <div><span>${L.diffWeek}</span>${balB(dw)}${isCurrent ? `<small class="sub2">${L.untilToday}</small>` : ''}</div>
-    <div><span>${L.balanceTotal}</span>${balB(saldo)}<small class="sub2">${L.since(fmtDate(CONFIG.startDate))}</small></div>
+    <div><span>${L.balanceTotal}</span>${balB(saldo)}<small class="sub2">${CONFIG.saldoReset && addDays(m, 6) >= CONFIG.saldoReset ? L.sinceReset(fmtDate(CONFIG.saldoReset)) : L.since(fmtDate(CONFIG.startDate))}</small></div>
   </div>
   ${saldoChart(L, now)}`}
   <p class="hint">${L.weekHint}</p>
